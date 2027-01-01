@@ -32,10 +32,10 @@ const isFirstTextAttribute = ({ name }, { data }, { object_card, objects }) => {
 
 const isThumbnailAttribute = ({ name }) => name === 'thumbnail';
 
-const isString = (value) => typeof value === 'string';
+const isScalar = (value) => typeof value === 'string' || typeof value === 'number';
 
-const everyItemValueIsString = (value) => {
-  return Array.isArray(value) && value.every(isString)
+const everyItemValueIsScalar = (value) => {
+  return Array.isArray(value) && value.every(isScalar)
 };
 
 /**
@@ -43,10 +43,10 @@ const everyItemValueIsString = (value) => {
  */
 const getMarkdownifiedPropertyValue = (value) => {
   switch (true) {
-    case isString(value):
-      return this.markdownify(value);
-    case everyItemValueIsString(value):
-      return value.map(this.markdownify).join(', ');
+    case isScalar(value):
+      return this.markdownify(String(value));
+    case everyItemValueIsScalar(value):
+      return value.map((item) => this.markdownify(String(item))).join(', ');
     default:
       return '';
   }
