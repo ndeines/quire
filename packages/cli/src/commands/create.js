@@ -1,7 +1,10 @@
+import { ARCHETYPES, applyArchetype, slugifyName } from '#src/lib/quire/archetypes.js'
 import Command from '#src/Command.js'
 import boxen from 'boxen'
 import chalk from 'chalk'
 import fs from 'fs-extra'
+import git from '#lib/git/index.js'
+import inquirer from 'inquirer'
 import path from 'node:path'
 import { quire } from '#src/lib/quire/index.js'
 
@@ -22,10 +25,15 @@ export default class CreateCommand extends Command {
     summary: 'create a new project',
     version: '1.0.0',
     args: [
-      [ '[projectPath]', 'local path to the new project', '.' ],
+      [ '[projectPath]', 'local path to the new project' ],
       [ '[starter]', 'repository url or local path for a starter project' ],
     ],
     options: [
+      [ '-t', '--template <archetype>', `starting template (${ARCHETYPES.join(', ')})` ],
+      [ '--title <title>', 'publication title' ],
+      [ '--subtitle <subtitle>', 'publication subtitle' ],
+      [ '--author <name>', 'primary author or curator name' ],
+      [ '-y', '--yes', 'skip interactive setup prompts and use defaults', false ],
       [ '--quire-path <path>', 'local path to quire-11ty package' ],
       [ '--quire-version <version>', 'quire-11ty version to install' ],
       // [ '--eject', 'install quire-11ty into the project directory', true ],
@@ -35,6 +43,69 @@ export default class CreateCommand extends Command {
 
   constructor() {
     super(CreateCommand.definition)
+  }
+
+  /**
+   * Prompt the user with a short, opinionated 4-question onboarding wizard when running interactively
+   *
+   * @param  {String|undefined} projectPath
+   * @param  {Object}           options
+   * @return {Promise<Object>}
+   */
+  async promptWizard(projectPath, options) {
+    const defaultTitle = projectPath && projectPath !== '.'
+      ? path.basename(projectPath).replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+      : 'My Quire Publication'
+
+    console.info(chalk.bold('\nWelcome to Quire! Let\'s set up your publication.\n'))
+
+    const answers = await inquirer.prompt([
+      {
+        default: defaultTitle,
+        message: 'Publication title:',
+        name: 'title',
+        type: 'input',
+        when: !options.title
+      },
+      {
+        default: '',
+        message: 'Subtitle (optional):',
+        name: 'subtitle',
+        type: 'input',
+        when: options.subtitle === undefined
+      },
+      {
+        default: '',
+        message: 'Primary author or curator name (optional):',
+        name: 'author',
+        type: 'input',
+        when: !options.author
+      },
+      {
+        choices: [
+          { name: 'Blank Book — clean slate with zero demo content', value: 'blank' },
+          { name: 'Scholarly Monograph — sample essay with footnotes & bibliography', value: 'monograph' },
+          { name: 'Exhibition Catalogue — sample artwork entry, tombstone & catalogue grid', value: 'catalogue' },
+          { name: 'Full Getty Demo — complete New Deal Photography showcase', value: 'demo' }
+        ],
+        default: 'blank',
+        message: 'Choose a starting template:',
+        name: 'template',
+        type: 'list',
+        when: !options.template
+      }
+    ])
+
+    const title = options.title || answers.title || defaultTitle
+    const resolvedProjectPath = projectPath || slugifyName(title, 'my-quire-book')
+
+    return {
+      author: options.author || answers.author || undefined,
+      projectPath: resolvedProjectPath,
+      subtitle: options.subtitle !== undefined ? options.subtitle : answers.subtitle,
+      template: options.template || answers.template || 'demo',
+      title
+    }
   }
 
   /**
@@ -48,14 +119,49 @@ export default class CreateCommand extends Command {
       console.info('Command \'%s\' called with options %o', CreateCommand.name, options)
     }
 
+    const isInteractive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
+    const hasExplicitSetupFlags = Boolean(options.template || options.title || options.author)
+    const shouldPrompt = isInteractive && !options.yes && !starter && !hasExplicitSetupFlags
+
+    let setup = {
+      author: options.author,
+      projectPath: projectPath || process.cwd(),
+      subtitle: options.subtitle,
+      template: options.template || 'demo',
+      title: options.title
+    }
+
+    if (shouldPrompt) {
+      setup = await this.promptWizard(projectPath, options)
+    }
+
+    if (setup.template && !ARCHETYPES.includes(setup.template.toLowerCase())) {
+      console.error(
+        chalk.red(`Unknown template "${setup.template}". Valid templates are: ${ARCHETYPES.join(', ')}.`)
+      )
+      process.exitCode = 1
+      return
+    }
+
     starter = starter || this.config.get('projectTemplate')
-    projectPath = projectPath || process.cwd()
+    projectPath = setup.projectPath
 
     const doesExist = fs.existsSync(projectPath)
 
     try {
       const quireVersion = await quire.initStarter(starter, projectPath, options)
       await quire.installInProject(projectPath, quireVersion, options)
+
+      if (setup.template !== 'demo' || setup.title || setup.subtitle) {
+        applyArchetype(projectPath, setup)
+        try {
+          if (fs.existsSync(path.join(projectPath, '.git'))) {
+            await git.cwd(projectPath).add(['-A']).commit(`Apply "${setup.template}" publication template`)
+          }
+        } catch {
+          // Non-fatal if git commit is unavailable in mocked/test environments
+        }
+      }
 
       const resolvedPath = path.resolve(projectPath)
       const relativePath = path.relative(process.cwd(), resolvedPath)
@@ -66,15 +172,19 @@ export default class CreateCommand extends Command {
         ? `  1. ${chalk.cyan(`cd ${displayDir}`)}\n  2. ${chalk.cyan('quire preview')}`
         : `  1. ${chalk.cyan('quire preview')}`
 
+      const templateLabel = setup.template !== 'demo'
+        ? `Template: ${chalk.bold(setup.template)}\n`
+        : ''
+
       const message = [
         chalk.green.bold('Theme and dependencies successfully installed!'),
         '',
-        `Project created at: ${chalk.bold(resolvedPath)}`,
+        `${templateLabel}Project created at: ${chalk.bold(resolvedPath)}`,
         '',
         chalk.bold('Next steps:'),
         cdStep,
         '',
-        chalk.dim('Tip: Run "quire validate" anytime to check your YAML and image files.')
+        chalk.dim('Tip: Run "quire doctor" to check your environment or "quire add page" to add content.')
       ].join('\n')
 
       console.info(boxen(message, {

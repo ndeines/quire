@@ -61,7 +61,7 @@ export default function (eleventyConfig) {
     publication.publisher.forEach(({ name, location }) => {
       meta.push({
         name: 'dcterms.publisher',
-        content: `${name}, ${location}`
+        content: location ? `${name}, ${location}` : name
       })
     })
 
