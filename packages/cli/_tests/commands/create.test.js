@@ -189,6 +189,8 @@ test('create command should handle initStarter errors gracefully', async (t) => 
   t.true(mockQuire.initStarter.called, 'initStarter should be called')
   t.false(mockQuire.installInProject.called, 'installInProject should not be called when initStarter fails')
   t.true(fs.removeSync.called || !fs.existsSync('/new-project'), 'project directory should be removed on error')
+  t.is(process.exitCode, 1, 'exitCode should be set to 1 on error')
+  process.exitCode = 0
 })
 
 test('create command should pass through debug option', async (t) => {

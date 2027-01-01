@@ -46,20 +46,31 @@
             "type": "string"
           },
           "year": {
-            "type": "integer"
+            "type": ["integer", "string"]
           },
           "medium": {
-            "type": "string"
+            "type": ["string", "null"]
           },
           "dimensions": {
-            "type": "string"
+            "type": ["string", "null"]
           },
           "location": {
-            "type": "string"
+            "type": ["string", "null"]
           },
           "link": {
-            "type": "string",
-            "format": "uri"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "string",
+                "maxLength": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "figure": {
             "type": "array",
@@ -78,15 +89,8 @@
           }
         },
         "required": [
-          "artist",
-          "dimensions",
-          "figure",
           "id",
-          "link",
-          "location",
-          "medium",
-          "title",
-          "year"
+          "title"
         ]
       },
       "minItems": 0

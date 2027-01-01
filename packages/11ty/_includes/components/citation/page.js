@@ -20,13 +20,13 @@ export default function (eleventyConfig) {
     const { context, page } = params
 
     const pageContributors = page.data.contributor
-      ? page.data.contributor.map((item) => getContributor(item))
+      ? page.data.contributor.map((item) => getContributor(item)).filter(Boolean)
       : []
 
     return {
       id: context,
       author: pageContributors.map(citeName),
-      'container-author': publicationContributors
+      'container-author': (publicationContributors || [])
         .filter(({ type }) => type === 'primary')
         .map(citeName),
       // CSL-JSON support for html tags is spotty, use a span here
@@ -38,8 +38,8 @@ export default function (eleventyConfig) {
       issued: pubDate && {
         'date-parts': [[new Date(pubDate).getFullYear()]]
       },
-      publisher: publishers[0].name,
-      'publisher-place': publishers[0].location,
+      publisher: publishers?.[0]?.name,
+      'publisher-place': publishers?.[0]?.location,
       title: pageTitle(page.data),
       type: 'chapter',
       URL: page.data.canonicalURL

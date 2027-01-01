@@ -43,3 +43,34 @@ test('Ensure Table of Contents Grid Item Image use staticInlineFigureImage metad
   t.is(height, figureMedia.derivatives.staticInlineFigureImage.dimensions.height)
   t.is(width, figureMedia.derivatives.staticInlineFigureImage.dimensions.width)
 })
+
+test('Ensure Table of Contents Grid Item Image resolves relative canonicalSrc against figures.imageDir', (t) => {
+  const imageComponent = tocGridItemImage({
+    globalData: { config: { figures: { imageDir: '/_assets/images' } } }
+  })
+  const rendered = imageComponent({
+    alt: 'Migrant Mother',
+    src: 'figures/lange-mother-a.jpg'
+  })
+  const parsed = JSDOM.fragment(rendered)
+  const img = parsed.querySelector('img[src]')
+  t.is(img.getAttribute('src'), '/_assets/images/figures/lange-mother-a.jpg')
+})
+
+test('Ensure Table of Contents Grid Item Image preserves leading-slash and external URLs', (t) => {
+  const imageComponent = tocGridItemImage({
+    globalData: { config: { figures: { imageDir: '/_assets/images' } } }
+  })
+
+  const localParsed = JSDOM.fragment(imageComponent({
+    alt: 'Cover',
+    src: '/_assets/images/cover.jpg'
+  }))
+  t.is(localParsed.querySelector('img').getAttribute('src'), '/_assets/images/cover.jpg')
+
+  const remoteParsed = JSDOM.fragment(imageComponent({
+    alt: 'Remote',
+    src: 'https://example.org/work.jpg'
+  }))
+  t.is(remoteParsed.querySelector('img').getAttribute('src'), 'https://example.org/work.jpg')
+})

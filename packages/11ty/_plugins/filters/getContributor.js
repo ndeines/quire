@@ -1,6 +1,7 @@
 import chalkFactory from '#lib/chalk/index.js'
 
 const logger = chalkFactory('filters:getContributor')
+const warnedMissingContributors = new Set()
 
 /**
  * Looks up a contributor in publication.yaml[contributor] by id
@@ -18,12 +19,16 @@ export default function (eleventyConfig, item) {
 
   // Look up contributor by id in `publication` global data
   const { publication } = eleventyConfig.globalData
-  const contributor = publication.contributor.find(
+  const contributor = (publication?.contributor || []).find(
     (contributor) => contributor.id === item.id
   )
 
   if (!contributor) {
-    logger.error('Contributor not found in \'publication.yaml.\' Contributor: ', item)
+    const missingId = item?.id ?? JSON.stringify(item)
+    if (!warnedMissingContributors.has(missingId)) {
+      warnedMissingContributors.add(missingId)
+      logger.error(`Contributor "${missingId}" was not found in "content/_data/publication.yaml".`)
+    }
     return ''
   }
 

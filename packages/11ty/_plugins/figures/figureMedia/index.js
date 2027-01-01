@@ -795,6 +795,11 @@ export default class FigureMedia {
    * TODO: This check can almost certainly be removed now that the base canvas uses .jpg
    */
   validateImageForTiling (src) {
+    if (!this.width || !this.height) {
+      this.dimensionsValidForTiling = false
+      return
+    }
+
     const minLength = this.iiifConfig.tileSize * 2
 
     this.dimensionsValidForTiling = this.width > minLength && this.height > minLength

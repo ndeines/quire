@@ -1,4 +1,5 @@
 import { html } from '#lib/common-tags/index.js'
+import path from 'node:path'
 
 /**
  * Renders a TOC item image
@@ -12,8 +13,10 @@ import { html } from '#lib/common-tags/index.js'
  * @return {String} TOC image markup
  */
 export default function (eleventyConfig) {
+  const imageDir = eleventyConfig.globalData?.config?.figures?.imageDir || '/_assets/images'
+
   return function (figureMedia) {
-    const { alt, derivatives, src: canonicalSrc } = figureMedia
+    const { alt = '', derivatives, src: canonicalSrc } = figureMedia
     let height, width, src
 
     switch (true) {
@@ -29,7 +32,9 @@ export default function (eleventyConfig) {
         break
       }
       case Boolean(canonicalSrc):
-        src = canonicalSrc
+        src = /^(\/|https?:\/\/)/.test(canonicalSrc)
+          ? canonicalSrc
+          : path.posix.join(imageDir, canonicalSrc)
         break
 
       default:
@@ -40,8 +45,8 @@ export default function (eleventyConfig) {
       <div class="card-image">
         <figure class="image">
           <img alt="${alt}"
-               height="${height}"
-               width="${width}"
+               height="${height ?? ''}"
+               width="${width ?? ''}"
                src="${src}"
           />
         </figure>

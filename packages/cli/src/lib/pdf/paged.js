@@ -73,17 +73,20 @@ export default async (publicationInput, coversInput, output, options = {}) => {
   }
 
   try {
+    if (!fs.existsSync(publicationInput)) {
+      throw new Error(`PDF input file not found at ${publicationInput}. Run "quire build" first.`)
+    }
+
     console.info(`[CLI:lib/pdf/pagedjs] printing ${publicationInput}`)
 
     const file = await printer.pdf(publicationInput, pdfOptions)
-      .catch((error) => console.error(error))
 
-    let pageMap
+    let pageMap = {}
 
     // Now it's printed, create the pageMap by running JS in the printer's context
     let coversFile
 
-    console.info(`[CLI:lib/pdf/pagedjs] generating page map`)
+    console.info('[CLI:lib/pdf/pagedjs] generating page map')
     const pages = await printer.browser.pages()
 
     if (pages.length > 0) {
@@ -93,58 +96,65 @@ export default async (publicationInput, coversInput, output, options = {}) => {
       })
     }
 
-    if ( pdfConfig?.pagePDF?.coverPage===true && fs.existsSync(coversInput) ) {
+    if (pdfConfig?.pagePDF?.coverPage === true && fs.existsSync(coversInput)) {
       console.info(`[CLI:lib/pdf/pagedjs] printing ${coversInput}`)
 
       const coverPrinter = new Printer(printerOptions)
+      try {
+        coversFile = await coverPrinter.pdf(coversInput, pdfOptions)
 
-      coversFile = await coverPrinter.pdf(coversInput, pdfOptions)
-        .catch((error) => console.error(error))
+        const coverPages = await coverPrinter.browser.pages()
 
-      const coverPages = await coverPrinter.browser.pages()
+        if (coverPages.length > 0) {
+          const coversMap = await coverPages[coverPages.length - 1].evaluate(() => {
+            // Retrieves the pageMap from our plugin
+            return window.pageMap ?? {} // eslint-disable-line no-undef
+          })
 
-      if (coverPages.length > 0) {
-        const coversMap = await coverPages[coverPages.length - 1].evaluate(() => {
-          // Retrieves the pageMap from our plugin
-          return window.pageMap ?? {} // eslint-disable-line no-undef
-        })
-
-        Object.values(coversMap).forEach( cov => {
-          if (cov.id in pageMap) {
-            pageMap[cov.id].coverPage = cov.startPage           
-          }
-        })
-
+          Object.values(coversMap).forEach((cov) => {
+            if (cov.id in pageMap) {
+              pageMap[cov.id].coverPage = cov.startPage
+            }
+          })
+        }
+      } finally {
+        await coverPrinter.close?.()
       }
-
-      coverPrinter.close()
-    }      
-
-    // Leave the printer open for debug logs
-    if (!options.debug) {
-      printer.close()    
     }
 
     if (file && output) {
-      console.info(`[CLI:lib/pdf/pagedjs] writing file(s)`)
+      console.info('[CLI:lib/pdf/pagedjs] writing file(s)')
 
       const { dir } = path.parse(output)
-      if (!fs.existsSync(dir)) { 
+      if (!fs.existsSync(dir)) {
         fs.mkdirsSync(dir)
       }
 
       await fs.promises.writeFile(output, file)
-        .catch((error) => console.error(error))
 
-      const files = await splitPdf(file,coversFile,pageMap,options.pdfConfig)
+      const files = await splitPdf(file, coversFile, pageMap, options.pdfConfig)
 
-      Object.entries(files).forEach( async ([filePath,pagePdf]) => {
-        await fs.promises.writeFile(filePath,pagePdf)
-          .catch((error) => console.error(error))
-      })
+      await Promise.all(
+        Object.entries(files).map(([filePath, pagePdf]) =>
+          fs.promises.writeFile(filePath, pagePdf)
+        )
+      )
     }
-
-  } catch (ERR_FILE_NOT_FOUND) {
-    console.error(`[CLI:lib/pdf/pagedjs] file not found ${publicationInput}`)
+  } catch (error) {
+    const rawMessage = error?.message || String(error)
+    if (/Could not find Chrome|executablePath|browser was not found/i.test(rawMessage)) {
+      throw new Error(
+        'PDF generation requires Chrome/Chromium for Paged.js, which is not installed in Puppeteer\'s cache.\n' +
+        '  To fix this, run: npx puppeteer browsers install chrome\n' +
+        '  Or use PrinceXML if installed: quire pdf --lib prince' +
+        (options.debug ? `\n\nOriginal error:\n${rawMessage}` : '')
+      )
+    }
+    throw error
+  } finally {
+    // Leave the printer open for debug logs
+    if (!options.debug && printer?.browser) {
+      await printer.close?.()
+    }
   }
 }

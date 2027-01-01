@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import git from '#lib/git/index.js'
 import { isEmpty } from '#helpers/is-empty.js'
+import ora from 'ora'
 import packageConfig from '#src/packageConfig.js'
 import path from 'node:path'
 import semver from 'semver'
@@ -91,27 +92,33 @@ function resolveStarterPath(starter) {
  * @return   {String}   quireVersion  A string indicating the current version
  *                                    of quire being used with a new project
  */
-async function initStarter (starter, projectPath, options) {
+async function initStarter (starter, projectPath, options = {}) {
   projectPath = projectPath || cwd()
+  const resolvedProjectPath = path.resolve(projectPath)
 
   // ensure that the target path exists
   fs.ensureDirSync(projectPath)
 
   // if the target directory exists it must be empty
   if (!isEmpty(projectPath)) {
-    const location = projectPath === '.' ? 'the current directory' : projectPath
+    const location = projectPath === '.' ? 'the current directory' : resolvedProjectPath
     throw new Error(`[CLI] cannot create a starter project in ${location} because it is not empty`)
   }
 
   const resolvedStarter = resolveStarterPath(starter)
-  console.debug('[CLI:quire] init-starter',
-    `\n  project: ${path.join(__dirname, projectPath)}`,
-    `\n  starter: ${resolvedStarter}`
-  )
+  if (options?.debug) {
+    console.debug('[CLI:quire] init-starter',
+      `\n  project: ${resolvedProjectPath}`,
+      `\n  starter: ${resolvedStarter}`
+    )
+  }
 
   /**
    * Clone starter project repository
    */
+  const spinner = !options?.debug
+    ? ora(`Creating project in ${path.basename(resolvedProjectPath)}...`).start()
+    : null
 
   if (options?.debug) {
     git.outputHandler((_command, stdout, stderr) => {
@@ -120,12 +127,16 @@ async function initStarter (starter, projectPath, options) {
     })
   }
 
-  await git
-    .cwd(projectPath)
-    .clone(resolvedStarter, '.', {
-      ...(options?.debug && { '--progress': null })
-    })
-    .catch((error) => console.error('[CLI:error] ', error))
+  try {
+    await git
+      .cwd(projectPath)
+      .clone(resolvedStarter, '.', {
+        ...(options?.debug && { '--progress': null })
+      })
+  } catch (error) {
+    spinner?.fail('Could not download the starter project.')
+    throw new Error(`Unable to clone starter project from ${resolvedStarter}: ${error.message}`)
+  }
 
   /**
    * Determine the quire-11ty version to use in the new project,
@@ -135,8 +146,13 @@ async function initStarter (starter, projectPath, options) {
    */
   const { quire11tyVersion, starterVersion } = getVersionsFromStarter(projectPath)
   const quireVersion = await latest(options.quireVersion || quire11tyVersion)
-  const projectName = path.basename(projectPath)
-  console.info(`${projectName} set to use quire-11ty@${quireVersion}`)
+  const projectName = path.basename(resolvedProjectPath)
+  if (spinner) {
+    spinner.succeed(`Starter template ready (${projectName} using quire-11ty@${quireVersion})`)
+  } else {
+    console.info(`${projectName} set to use quire-11ty@${quireVersion}`)
+  }
+
   /**
    * Write quire-11ty, quire-cli, starter versions to the version file
    */
@@ -170,7 +186,13 @@ async function installInProject(projectPath, quireVersion, options = {}) {
   const { quirePath } = options
   const quire11tyPackage = `${PACKAGE_NAME}@${quireVersion}`
 
-  console.debug(`[CLI:quire] installing ${quire11tyPackage} into ${projectPath}`)
+  if (options.debug) {
+    console.debug(`[CLI:quire] installing ${quire11tyPackage} into ${path.resolve(projectPath)}`)
+  }
+
+  const themeSpinner = !options.debug
+    ? ora(`Installing Quire theme (${quire11tyPackage})...`).start()
+    : null
 
   /**
    * Delete the starter project package configuration so that it can be replaced
@@ -184,26 +206,45 @@ async function installInProject(projectPath, quireVersion, options = {}) {
     .catch((error) => console.error('[CLI:error] ', error))
 
   const temp11tyDirectory = '.temp'
-  const tempDir = path.join(projectPath,temp11tyDirectory)
+  const tempDir = path.join(projectPath, temp11tyDirectory)
   fs.mkdirSync(tempDir)
 
+  const ignoredDirs = new Set(['node_modules', '_site', '_epub', 'public', '.11ty-vite'])
+
   // Copy if passed a path and it exists, otherwise attempt to download the tarball for this pathspec
-  if (fs.existsSync(quirePath)) {
-    fs.cpSync(quirePath, tempDir, {recursive: true})
-  } else {
-    await execaCommand(`npm pack ${ options.debug ? '--loglevel verbose' : '--quiet' } --pack-destination ${tempDir} ${quire11tyPackage}`)
+  try {
+    if (quirePath && fs.existsSync(quirePath)) {
+      fs.cpSync(quirePath, tempDir, {
+        recursive: true,
+        filter: (src) => !ignoredDirs.has(path.basename(src))
+      })
+    } else {
+      await execaCommand(`npm pack ${ options.debug ? '--loglevel verbose' : '--quiet' } --pack-destination ${tempDir} ${quire11tyPackage}`)
 
-    // Extract only the package dir from the tar bar and strip it from the extracted path
-    const tarballPath = path.join(tempDir, `thegetty-quire-11ty-${quireVersion}.tgz`)
-    await execaCommand(`tar -xzf ${tarballPath} -C ${tempDir} --strip-components=1 package/`)
+      // Extract only the package dir from the tar bar and strip it from the extracted path
+      const tarballPath = path.join(tempDir, `thegetty-quire-11ty-${quireVersion}.tgz`)
+      await execaCommand(`tar -xzf ${tarballPath} -C ${tempDir} --strip-components=1 package/`)
 
-    fs.rmSync(tarballPath)
+      fs.rmSync(tarballPath)
+    }
+
+    // Copy `.temp` to projectPath
+    fs.cpSync(tempDir, projectPath, { recursive: true })
+    themeSpinner?.succeed(`Installed Quire theme (${quire11tyPackage})`)
+  } catch (error) {
+    themeSpinner?.fail('Failed to install Quire theme.')
+    fs.rmSync(tempDir, { force: true, recursive: true })
+    throw error
   }
 
-  // Copy `.temp` to projectPath
-  fs.cpSync(tempDir, projectPath, {recursive: true})
+  if (options.debug) {
+    console.debug('[CLI:quire] installing dev dependencies into quire project')
+  }
 
-  console.debug('[CLI:quire] installing dev dependencies into quire project')
+  const depsSpinner = !options.debug
+    ? ora('Installing project dependencies (this may take a minute)...').start()
+    : null
+
   /**
    * Manually install necessary dev dependencies to run 11ty;
    * these must be `devDependencies` so that they are not bundled into
@@ -211,15 +252,19 @@ async function installInProject(projectPath, quireVersion, options = {}) {
    */
   try {
     await execaCommand('npm install --save-dev', { cwd: projectPath })
-  } catch(error) {
-    console.warn(`[CLI:error]`, error)
-    fs.rmSync(projectPath, {recursive: true})
-    return
+    depsSpinner?.succeed('Installed project dependencies')
+  } catch (error) {
+    depsSpinner?.fail('Failed to install project dependencies.')
+    if (options.debug) {
+      console.warn('[CLI:error]', error)
+    }
+    fs.rmSync(projectPath, { force: true, recursive: true })
+    throw new Error(`Could not install project dependencies: ${error.shortMessage || error.message}`)
   }
 
   const eleventyFilesToCommit = fs
     .readdirSync(tempDir)
-    .filter((filePath) => filePath !== 'node_modules')
+    .filter((filePath) => !ignoredDirs.has(filePath))
 
   eleventyFilesToCommit.push('package-lock.json')
 
@@ -230,7 +275,7 @@ async function installInProject(projectPath, quireVersion, options = {}) {
   await git.add(eleventyFilesToCommit).commit('Adds `@thegetty/quire-11ty` files')
 
   // remove temporary 11ty install directory
-  fs.rmSync(path.join(projectPath, temp11tyDirectory), {recursive: true})
+  fs.rmSync(path.join(projectPath, temp11tyDirectory), { recursive: true })
 }
 
 /**

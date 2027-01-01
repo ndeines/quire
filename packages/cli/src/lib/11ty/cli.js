@@ -1,3 +1,4 @@
+import chalk from 'chalk'
 import { execa } from 'execa'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -23,7 +24,7 @@ const factory = (options = {}) => {
    * 
    */
   const eleventyModuleDir = path.join(eleventyRoot, 'node_modules', '@11ty', 'eleventy')
-  const packagePath = path.join(eleventyModuleDir,'package.json')  
+  const packagePath = path.join(eleventyModuleDir, 'package.json')
 
   const pack = JSON.parse(fs.readFileSync(packagePath))
 
@@ -31,10 +32,10 @@ const factory = (options = {}) => {
 
   const eleventyMajorVer = version.split('.').at(0)
 
-  let eleventy = path.join(eleventyModuleDir,'cmd.cjs')
+  let eleventy = path.join(eleventyModuleDir, 'cmd.cjs')
 
-  if ( Number(eleventyMajorVer) < 3 ) {
-    eleventy = path.join(eleventyModuleDir,'cmd.js')
+  if (Number(eleventyMajorVer) < 3) {
+    eleventy = path.join(eleventyModuleDir, 'cmd.js')
   }
 
   const command = [
@@ -75,7 +76,9 @@ const factory = (options = {}) => {
  */
 export default {
   build: async (options = {}) => {
-    console.info('[CLI:11ty] running eleventy build')
+    if (options.debug) {
+      console.info('[CLI:11ty] running eleventy build')
+    }
 
     const { command, env } = factory(options)
 
@@ -83,23 +86,28 @@ export default {
     if (options.debug) env.QUIRE_DEBUG_LOG = 'DEBUG'
     env.ELEVENTY_ENV = 'production'
 
-    const build = execa('node', command, {
+    const buildProcess = execa('node', command, {
       all: true,
       cwd: projectRoot,
       env,
-      nodePath: process.execPath
+      nodePath: process.execPath,
+      reject: false
     })
-    build.all.pipe(process.stdout)
-    await build
+    buildProcess.all.pipe(process.stdout)
+    const result = await buildProcess
 
-    if (build.exitCode !== 0) {
-      process.exit(build.exitCode)
+    if (result.exitCode !== 0) {
+      console.error(
+        chalk.red('\nQuire build failed. Review the error above, run "quire validate" to check your YAML and images, or re-run with "--debug" for full technical details.')
+      )
+      process.exit(result.exitCode || 1)
     }
-
   },
 
   serve: async (options = {}) => {
-    console.info(`[CLI:11ty] running eleventy serve`)
+    if (options.debug) {
+      console.info('[CLI:11ty] running eleventy serve')
+    }
 
     const { command, env } = factory(options)
 
@@ -110,13 +118,21 @@ export default {
 
     env.ELEVENTY_ENV = 'development'
 
-    const serve = execa('node', command, {
+    const serveProcess = execa('node', command, {
       all: true,
       cwd: projectRoot,
-      env, 
-      nodePath: process.execPath
+      env,
+      nodePath: process.execPath,
+      reject: false
     })
-    serve.all.pipe(process.stdout)
-    await serve
+    serveProcess.all.pipe(process.stdout)
+    const result = await serveProcess
+
+    if (result.exitCode && result.exitCode !== 0 && !result.isTerminated) {
+      console.error(
+        chalk.red('\nQuire preview stopped with an error. Run "quire validate" to check your YAML and images, or re-run with "--debug" for full details.')
+      )
+      process.exit(result.exitCode || 1)
+    }
   }
 }

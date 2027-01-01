@@ -5,13 +5,13 @@ description: Quire publication cover page
 layout: base.11ty.js
 ---
 
-{% if image %}
+{% if image != blank %}
 {% assign coverImage = image %}
 {% assign imagePath = config.figures.imageDir | concat: coverImage | join: '/' %}
 {% endif %}
 
 <section class="quire-cover__hero hero is-fullheight">
-  {% if image %}
+  {% if image != blank %}
     <img class="quire-cover__hero-image hero-image" src="{{ imagePath }}" alt="" />
   {% endif %}
   <div class="quire-cover__hero-body hero-body">
