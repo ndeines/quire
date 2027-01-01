@@ -20,10 +20,11 @@ export const IS_WINDOWS =
  * @param      {String}  path    An aboslute path for the module to import
  * @return     {Object}  Imported module
  */
-export const dynamicImport = async (path) => {
+export const dynamicImport = async (modulePath) => {
   try {
-    return IS_WINDOWS ? await import(pathToFileURL(path)) : await import(path)
+    return IS_WINDOWS ? await import(pathToFileURL(modulePath)) : await import(modulePath)
   } catch (error) {
-    console.error(`[CLI] unable to import ${path}`, error)
+    console.error(`[CLI] unable to import ${modulePath}`, error)
+    throw error
   }
 }

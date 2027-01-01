@@ -1,30 +1,6 @@
+import { checkPagePDF } from '#lib/pdf/checkPagePdf.js'
 import { html, oneLine } from '#lib/common-tags/index.js'
-import checkFormat from '../collections/filters/output.js'
 import path from 'node:path'
-
-/**
- * @function checkPagePDF
- *
- * @param {Object} config pdf object from Quire config
- * @param {Array<string>,string,undefined} outputs outputs setting from page frontmatter
- * @param {bool} frontmatterSetting pdf page setting from page frontmatter
- *
- * Check if the PDF link should be generated for this page
- */
-const checkPagePDF = (config, outputs, frontmatterSetting) => {
-  // Is the output being created?
-  if (!checkFormat('pdf', { data: { outputs } })) {
-    return false
-  }
-
-  // Are the header links set?
-  if (config.pagePDF.accessLinks.find((al) => al.header === true) === undefined) {
-    return false
-  }
-
-  // Return the core logic check
-  return (config.pagePDF.output === true && frontmatterSetting !== false) || frontmatterSetting === true
-}
 
 /**
  * A shortcode for tombstone display of object data on an entry page

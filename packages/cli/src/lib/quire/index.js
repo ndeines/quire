@@ -1,8 +1,7 @@
+import { ENGINE_DIR_NAME } from '#lib/11ty/paths.js'
 import { execa, execaCommand } from 'execa'
-import { IS_WINDOWS } from '#helpers/os-utils.js'
 import config from '#lib/conf/config.js'
 import { cwd } from 'node:process'
-import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import git from '#lib/git/index.js'
 import { isEmpty } from '#helpers/is-empty.js'
@@ -11,41 +10,21 @@ import packageConfig from '#src/packageConfig.js'
 import path from 'node:path'
 import semver from 'semver'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-
-// Version install path is relative to process working directory
-const INSTALL_PATH = path.join('src', 'lib', 'quire', 'versions')
 const PACKAGE_NAME = '@thegetty/quire-11ty'
 
-const QUIRE_VERSION = config.get('quireVersion')
-const VERSION_FILE = config.get('versionFile')
-
 /**
- * Return an absolute path to an installed quire-11ty version
- *
- * @return  {String}  path to installed quire-11ty version
- */
-function getPath(version=QUIRE_VERSION) {
-  const absolutePath = path.relative('/', path.join(INSTALL_PATH, version))
-  if (!fs.existsSync(absolutePath)) {
-    console.error(`[CLI:quire] quire-11ty@${version} is not installed`)
-    return null
-  }
-  console.debug(`[CLI:quire] %s`, absolutePath)
-  return absolutePath
-}
-
-/**
- * Read the required quire-11ty version for the quire version file
+ * Read the required quire-11ty version from the project `.quire` version file
  *
  * @param    {String}   projectPath  Absolute system path to the project root
  *
- * @return  {String}  version  Quire-11ty semantic version
+ * @return  {String|null}  version  Quire-11ty semantic version
  */
 function getVersion(projectPath) {
   projectPath = projectPath || path.resolve(cwd())
-  const version = fs.readFileSync(path.join(projectPath, VERSION_FILE), { encoding:'utf8' })
+  const versionFile = config.get('versionFile') || '.quire'
+  const versionFilePath = path.join(projectPath, versionFile)
+  if (!fs.existsSync(versionFilePath)) return null
+  const version = fs.readFileSync(versionFilePath, { encoding: 'utf8' })
   const projectName = path.basename(projectPath)
   console.debug(`${projectName} set to use quire-11ty@${version}`)
   return version
@@ -61,8 +40,12 @@ function getVersion(projectPath) {
  * @property {String} starterVersion  Starter project version defined in the starter package.json
  */
 function getVersionsFromStarter(projectPath) {
-  const projectPackageConfig = fs.readFileSync(path.join(projectPath, 'package.json'), { encoding:'utf8' })
-  const { peerDependencies, version: starterVersion } = JSON.parse(projectPackageConfig)
+  const pkgPath = path.join(projectPath, 'package.json')
+  if (!fs.existsSync(pkgPath)) {
+    return { quire11tyVersion: undefined, starterVersion: undefined }
+  }
+  const projectPackageConfig = fs.readFileSync(pkgPath, { encoding: 'utf8' })
+  const { peerDependencies = {}, version: starterVersion } = JSON.parse(projectPackageConfig)
   const quire11tyVersion = peerDependencies[PACKAGE_NAME]
   return { quire11tyVersion, starterVersion }
 }
@@ -167,7 +150,8 @@ async function initStarter (starter, projectPath, options = {}) {
     cli: packageConfig.version,
     starter: `${resolvedStarter}@${starterVersion}`,
   }
-  fs.writeFileSync(path.join(projectPath, VERSION_FILE), JSON.stringify(versionInfo))
+  const versionFile = config.get('versionFile') || '.quire'
+  fs.writeFileSync(path.join(projectPath, versionFile), JSON.stringify(versionInfo))
 
   await fs.remove(path.join(projectPath, '.git'))
   await fs.remove(path.join(projectPath, 'package.json'))
@@ -182,7 +166,7 @@ async function initStarter (starter, projectPath, options = {}) {
   return quireVersion
 }
 
-export const ENGINE_DIR_NAME = '.quire-engine'
+export { ENGINE_DIR_NAME }
 
 export const LEGACY_ENGINE_ENTRIES = [
   '_includes',
@@ -212,6 +196,7 @@ function ensureGitignoreEntries(projectPath) {
   const gitignorePath = path.join(projectPath, '.gitignore')
   const requiredEntries = [
     `${ENGINE_DIR_NAME}/node_modules/`,
+    '.quire-migration-backup/',
     '.11ty-vite/',
     'public/',
     '.temp/',
@@ -409,14 +394,17 @@ async function installInProject(projectPath, quireVersion, options = {}) {
  * @return {String} `quire-11ty@latest` semantic version string
  */
 async function latest(version) {
-  if(!version || version === 'latest') {
+  if (!version || version === 'latest') {
     const { stdout } = await execa('npm', ['view', PACKAGE_NAME, 'version'])
     return stdout.trim()
-  } 
+  }
 
   const response = await fetch(`https://registry.npmjs.org/${PACKAGE_NAME}`)
+  if (!response.ok) {
+    throw new Error(`[CLI:quire] Failed to fetch ${PACKAGE_NAME} versions from npm registry (HTTP ${response.status}).`)
+  }
   const json = await response.json()
-  const versions = Object.keys(json.versions)
+  const versions = Object.keys(json.versions || {})
   const quireVersion = semver.maxSatisfying(versions, version)
 
   if (!quireVersion) {
@@ -426,97 +414,12 @@ async function latest(version) {
   return quireVersion
 }
 
-/**
- * List installed versions of the `quire-11ty` package
- */
-function list() {
-  return fs.readdirSync(INSTALL_PATH)
-}
-
-/**
- * Removes the installed version of `quire-11ty`
- *
- * @param  {String}  `quire-11ty` semantic version
- * @return  {Promise}
- */
-async function remove(version) {
-  if (!version) {
-    console.error('No version specified.')
-  }
-  const dir = `${INSTALL_PATH}/${version}`
-  fs.rmdir(dir, { recursive: true }, (error) => {
-    if (error) {
-      throw error
-    }
-    console.info(`deleted ${dir}`)
-  })
-  symlinkLatest()
-}
-
-
-/**
- * Update symbolic link to the latest _installed_ version of `quire-11ty`
- *
- * @todo why does this not work using `fs-extra` `createSymlinkSync()`
- */
-function symlinkLatest() {
-  const latestInstalledVersion = fs
-    .readdirSync(path.join(__dirname, 'versions'))
-    .filter((dirent) => semver.valid(semver.coerce(dirent)))
-    .sort(semver.rcompare)[0]
-  const target = path.join(__dirname, 'versions', latestInstalledVersion)
-  const source = path.join(__dirname, 'versions', 'latest')
-  const type = IS_WINDOWS ? 'junction' : 'dir'
-
-  console.debug('[CLI:quire] symlinking latest installed version')
-
-  try {
-    return fs.symlinkSync(target, source, type)
-  } catch (error) {
-    switch (error.code) {
-      case 'EEXIST':
-      case 'EISDIR':
-        // if the target file already exists proceed...
-        break
-      case 'ENOENT':
-        try {
-          fs.mkdirSync(path.dirname(source))
-        } catch (mkdirError) {
-          mkdirError.message = `Error trying to symlink ${target} to ${source}`
-          throw mkdirError
-        }
-        // do we need to symlink in this case?
-        // return fs.symlinkSync(target, source, type)
-        break
-      default:
-        console.error('[CLI:quire] unable to symlink latest installed version')
-        throw error
-    }
-  }
-
-  fs.unlinkSync(source)
-  return fs.symlinkSync(target, source, type)
-}
-
-/**
- * Get an array of published `quire-11ty` package versions
- *
- * @return  {Array<String>}  published versions
- */
-async function versions() {
-  return await execa('npm', ['show', PACKAGE_NAME, 'versions'])
-}
-
 export const quire = {
   ensureGitignoreEntries,
-  getPath,
   getVersion,
   initStarter,
   installInProject,
   latest,
-  list,
-  remove,
   stageQuireEngine,
   syncEngineAssets,
-  versions,
 }

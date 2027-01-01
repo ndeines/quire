@@ -2,6 +2,7 @@ import { buildThemeCss, getThemeFontImport } from '../../../../_includes/compone
 import chalkFactory from '#lib/chalk/index.js'
 import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
+import { getSassOptions } from '#lib/sass/index.js'
 import path from 'node:path'
 import * as sass from 'sass'
 
@@ -53,6 +54,7 @@ export default function (eleventyConfig) {
       writeArtifact('pdf.html', publicationHtml)
     } catch (error) {
       logger.error(`Eleventy transform for PDF error writing combined HTML output for PDF. ${error}`)
+      throw error
     }
 
     if (coversMarkups.length > 0) {
@@ -60,39 +62,42 @@ export default function (eleventyConfig) {
         writeArtifact('pdf-covers.html', coversHtml)
       } catch (error) {
         logger.error(`Eleventy transform for PDF error writing covers HTML output for PDF. ${error}`)
+        throw error
       }
     }
 
-    const sassOptions = {
-      api: 'modern-compiler',
-      loadPaths: [
-        path.resolve('node_modules'),
-        path.join(engineDir, 'node_modules')
-      ],
-      quietDeps: true,
-      silenceDeprecations: [
-        'color-functions',
-        'global-builtin',
-        'if-function',
-        'import'
-      ]
+    const sassOptions = getSassOptions()
+
+    const fontsDir = path.join(inputDir, '_assets', 'fonts')
+    const stylesDir = path.join(inputDir, '_assets', 'styles')
+    const fontsFile = path.resolve(fontsDir, 'index.scss')
+    const appFile = path.resolve(stylesDir, 'application.scss')
+    const customFile = path.resolve(stylesDir, 'custom.css')
+
+    if (!fs.existsSync(fontsFile) && !fs.existsSync(appFile) && !fs.existsSync(customFile)) {
+      logger.debug(`Skipping pdf.css compilation: no stylesheets found under ${inputDir}`)
+      return
     }
 
     try {
-      const fontsDir = path.join(inputDir, '_assets', 'fonts')
-      const fonts = sass.compile(path.resolve(fontsDir, 'index.scss'), sassOptions)
-      fonts.css = fonts.css.replaceAll('/_assets', '_assets')
-      const stylesDir = path.join(inputDir, '_assets', 'styles')
-      const application = sass.compile(path.resolve(stylesDir, 'application.scss'), sassOptions)
-      const custom = sass.compile(path.resolve(stylesDir, 'custom.css'), sassOptions)
+      const fontsCss = fs.existsSync(fontsFile)
+        ? sass.compile(fontsFile, sassOptions).css.replaceAll('/_assets', '_assets')
+        : ''
+      const applicationCss = fs.existsSync(appFile)
+        ? sass.compile(appFile, sassOptions).css
+        : ''
+      const customCss = fs.existsSync(customFile)
+        ? sass.compile(customFile, sassOptions).css
+        : ''
       const theme = eleventyConfig.globalData?.theme
       const fontImport = getThemeFontImport(theme)
       const themeCss = buildThemeCss(theme, { forPrint: true, includeFontImport: false })
       const fontHeader = fontImport ? `${fontImport}\n` : ''
       const themeFooter = themeCss ? `\n/* Quire theme.yaml overrides */\n${themeCss}\n` : ''
-      writeArtifact('pdf.css', fontHeader + fonts.css + application.css + custom.css + themeFooter)
+      writeArtifact('pdf.css', fontHeader + fontsCss + applicationCss + customCss + themeFooter)
     } catch (error) {
       logger.error(`Eleventy transform for PDF error compiling SASS. Error message: ${error}`)
+      throw error
     }
   }
 }

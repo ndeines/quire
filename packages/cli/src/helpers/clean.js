@@ -31,9 +31,8 @@ export async function clean (projectRoot, paths, options = {}) {
     console.info('progress', progress)
   }
 
-  process.cwd(projectRoot)
-
   const deletedPaths = await deleteAsync(pathsToClean, {
+    cwd: projectRoot,
     dryRun: options.dryRun,
     force: true,
     onProgress: (options.progress || options.verbose) && progressLogger,

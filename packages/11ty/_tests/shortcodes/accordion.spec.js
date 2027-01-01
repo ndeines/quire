@@ -39,7 +39,9 @@ test('Accordion sections should never produce duplicate ids', async (t) => {
   {% endaccordion %}`
 
   const testContent = [content, contentWithFootnote]
-  testContent.forEach(async (c) => await renderAndTestIds(c, eleventy, t))
+  for (const c of testContent) {
+    await renderAndTestIds(c, eleventy, t)
+  }
 
   t.pass()
 })

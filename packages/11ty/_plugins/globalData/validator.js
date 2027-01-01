@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG, mergeConfigDefaults } from './defaults.js'
 import Ajv from 'ajv'
 import fs from 'fs-extra'
 import path from 'node:path'
@@ -17,49 +18,60 @@ const configSchema = fs.readJSONSync(path.resolve(path.dirname(fileURLToPath(imp
  *
  */
 export const validateUserConfig = (type, data, schemas = { config: configSchema }) => {
-  const { config: configSchema } = schemas
+  const { config: activeConfigSchema } = schemas
 
   switch (type) {
-    case 'publication':
+    case 'publication': {
+      if (!data || typeof data !== 'object') {
+        throw new Error('publication.yaml is empty or invalid.')
+      }
       try {
         const { url } = data
+        if (typeof url !== 'string' || !url.trim()) {
+          throw new Error('Missing publication url')
+        }
         data.url = url.endsWith('/') ? url : url + '/'
         data.pathname = new URL(data.url).pathname
-      } catch (errorMessage) {
-        console.error(
-          `Publication.yaml url property must be a valid url. Current url value: "${data.url}"`
-        )
-        throw new Error(errorMessage)
+      } catch (error) {
+        const message = `publication.yaml url property must be a valid url. Current url value: "${data.url}"`
+        console.error(message)
+        throw new Error(message, { cause: error })
       }
       break
-    case 'config':
+    }
+    case 'config': {
+      const userHadPdf = Boolean(data && typeof data === 'object' && 'pdf' in data && data.pdf && typeof data.pdf === 'object')
 
-      if ('pdf' in data) {
+      if (userHadPdf) {
         // NB: `ajv` silently uses jsonschema defaults so manually check these keys so we can warn
-        const defaults = {
+        const pdfFallbacks = {
           outputDir: './',
           filename: 'pagedjs'
         }
 
-        for (const [prop, defaultValue] of Object.entries(defaults)) {
+        for (const [prop, defaultValue] of Object.entries(pdfFallbacks)) {
           if (!(prop in data.pdf)) {
             console.warn(`config.yaml should have a value for pdf.${prop}, using default of ${defaultValue}`)
             data.pdf[prop] = defaultValue
           }
         }
-
-        const ajv = new Ajv()
-        const validate = ajv.compile(configSchema)
-
-        const valid = validate(data)
-
-        if (!valid) {
-          const formatted = validate.errors.map(e => `${e.instancePath ?? ''}: ${e.message}`).join(', ')
-
-          throw new Error('config.yaml does not match the expected format:', formatted)
-        }
       }
-      break
+
+      const merged = mergeConfigDefaults(DEFAULT_CONFIG, data)
+
+      const ajv = new Ajv()
+      const validate = ajv.compile(activeConfigSchema)
+
+      const valid = validate(merged)
+
+      if (!valid) {
+        const formatted = validate.errors.map(e => `${e.instancePath ?? ''}: ${e.message}`).join(', ')
+
+        throw new Error(`config.yaml does not match the expected format: ${formatted}`)
+      }
+
+      return merged
+    }
     default:
       break
   }

@@ -1,11 +1,8 @@
 import Command from '#src/Command.js'
 import chalk from 'chalk'
-import fs from 'fs-extra'
-import path from 'node:path'
 import { projectRoot } from '#lib/11ty/index.js'
 import testcwd from '../helpers/test-cwd.js'
-import { validateContentPages } from '../validators/utils.js'
-import yamlValidation from '../validators/validate-yaml.js'
+import { validateProject } from '../validators/project.js'
 
 /**
  * Quire CLI `validate` Command
@@ -33,36 +30,15 @@ export default class ValidateCommand extends Command {
       console.debug('[CLI] Command \'%s\' called with options %o', this.name(), options)
     }
 
-    const dataPath = path.join(projectRoot, 'content', '_data')
-    const files = fs.existsSync(dataPath)
-      ? fs.readdirSync(dataPath)
-        .filter((file) => file.endsWith('.yaml') || file.endsWith('.yml'))
-        .map((file) => path.join(dataPath, file))
-      : []
-
-    const errorList = []
-    const parsedData = {}
     console.log('Validating YAML files and page frontmatter...')
+    const { errors } = validateProject(projectRoot)
 
-    for (const file of files) {
-      try {
-        const doc = yamlValidation(file, projectRoot)
-        const key = path.basename(file, path.extname(file))
-        parsedData[key] = doc
-      } catch (error) {
-        errorList.push(error)
-      }
-    }
-
-    const pageErrors = validateContentPages(projectRoot, parsedData)
-    errorList.push(...pageErrors)
-
-    if (errorList.length > 0) {
-      errorList.forEach((err) => {
-        console.error(chalk.red(err.reason || err.message))
+    if (errors.length > 0) {
+      errors.forEach((msg) => {
+        console.error(chalk.red(msg))
       })
       console.error(
-        chalk.red(`\nValidation failed with ${errorList.length} error${errorList.length === 1 ? '' : 's'}.`)
+        chalk.red(`\nValidation failed with ${errors.length} error${errors.length === 1 ? '' : 's'}.`)
       )
       process.exitCode = 1
     } else {

@@ -2,26 +2,26 @@ import chalk from 'chalk'
 import { execa } from 'execa'
 import fs from 'node:fs'
 import path from 'node:path'
-import paths, { eleventyRoot, projectRoot } from './paths.js'
+import { resolveProjectPaths } from './paths.js'
 
 /**
  * A factory function to configure an Eleventy CLI command
  *
  * @param  {Object}  options  Eleventy configuration options
- * @return  {Array} Eleventy CLI options
+ * @return  {Object} Eleventy CLI options, env, and resolved projectRoot
  */
 const factory = (options = {}) => {
-  const { config, input, output } = paths
+  const paths = resolveProjectPaths(options.cwd || process.cwd())
+  const { config, eleventyRoot, input, output, projectRoot } = paths
 
   if (options.debug) {
     console.debug('[CLI:11ty] projectRoot %s\n%o', projectRoot, paths)
   }
 
   /**
-   * Use the version of Eleventy installed to `lib/quire/versions`
-   * 
+   * Use the version of Eleventy installed in the project engine
+   *
    * NB: in eleventy v3 the CLI extension (".cjs") is load-bearing but v2 is simply ".js"
-   * 
    */
   const eleventyModuleDir = path.join(eleventyRoot, 'node_modules', '@11ty', 'eleventy')
   const packagePath = path.join(eleventyModuleDir, 'package.json')
@@ -30,14 +30,22 @@ const factory = (options = {}) => {
     const installHint = eleventyRoot !== projectRoot
       ? `npm install --prefix ${path.relative(projectRoot, eleventyRoot)}`
       : 'npm install'
-    console.error(
-      chalk.red(`Quire engine dependencies are missing (${path.relative(projectRoot, eleventyModuleDir)}).`)
-    )
+    const message = `Quire engine dependencies are missing (${path.relative(projectRoot, eleventyModuleDir)}). Fix: Run "${installHint}" or "quire update" to restore dependencies.`
+    console.error(chalk.red(`Quire engine dependencies are missing (${path.relative(projectRoot, eleventyModuleDir)}).`))
     console.error(chalk.yellow(`Fix: Run "${installHint}" or "quire update" to restore dependencies.`))
-    process.exit(1)
+    const err = new Error(message)
+    err.exitCode = 1
+    throw err
   }
 
-  const pack = JSON.parse(fs.readFileSync(packagePath))
+  let pack
+  try {
+    pack = JSON.parse(fs.readFileSync(packagePath, 'utf8'))
+  } catch (error) {
+    const err = new Error(`Could not parse Eleventy package.json at ${packagePath}: ${error.message}`)
+    err.exitCode = 1
+    throw err
+  }
 
   const { version } = pack
 
@@ -73,12 +81,14 @@ const factory = (options = {}) => {
     ELEVENTY_DATA: paths.data,
     ELEVENTY_INCLUDES: paths.includes,
     ELEVENTY_LAYOUTS: paths.layouts,
-    QUIRE_DEBUG_LOG: options.debug
   }
 
-  if (options.debug) env.DEBUG = 'Eleventy*'
+  if (options.debug) {
+    env.DEBUG = 'Eleventy*'
+    env.QUIRE_DEBUG_LOG = 'DEBUG'
+  }
 
-  return { command, env }
+  return { command, env, projectRoot }
 }
 
 /**
@@ -91,7 +101,7 @@ export default {
       console.info('[CLI:11ty] running eleventy build')
     }
 
-    const { command, env } = factory(options)
+    const { command, env, projectRoot } = factory(options)
 
     if (options.dryRun) command.push('--dryrun')
     if (options.debug) env.QUIRE_DEBUG_LOG = 'DEBUG'
@@ -111,7 +121,9 @@ export default {
       console.error(
         chalk.red('\nQuire build failed. Review the error above, run "quire validate" to check your YAML and images, or re-run with "--debug" for full technical details.')
       )
-      process.exit(result.exitCode || 1)
+      const err = new Error('Quire build failed.')
+      err.exitCode = result.exitCode || 1
+      throw err
     }
   },
 
@@ -120,7 +132,7 @@ export default {
       console.info('[CLI:11ty] running eleventy serve')
     }
 
-    const { command, env } = factory(options)
+    const { command, env, projectRoot } = factory(options)
 
     command.push('--serve')
 
@@ -143,7 +155,9 @@ export default {
       console.error(
         chalk.red('\nQuire preview stopped with an error. Run "quire validate" to check your YAML and images, or re-run with "--debug" for full details.')
       )
-      process.exit(result.exitCode || 1)
+      const err = new Error('Quire preview stopped with an error.')
+      err.exitCode = result.exitCode || 1
+      throw err
     }
   }
 }

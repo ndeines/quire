@@ -1,5 +1,6 @@
 import { ENGINE_DIR_NAME, LEGACY_ENGINE_ENTRIES, quire } from '#src/lib/quire/index.js'
-import { getEleventyRoot, isDecoupledProject } from '#lib/11ty/paths.js'
+import { isDecoupledProject } from '#lib/11ty/paths.js'
+import { readEngineVersion } from '#lib/quire/project-info.js'
 import Command from '#src/Command.js'
 import boxen from 'boxen'
 import chalk from 'chalk'
@@ -11,38 +12,156 @@ import path from 'node:path'
 import semver from 'semver'
 import testcwd from '#helpers/test-cwd.js'
 
+const IGNORED_BACKUP_ENTRIES = new Set(['node_modules', 'package-lock.json'])
+const IGNORED_DIFF_ENTRIES = new Set([
+  'node_modules',
+  'package-lock.json',
+  '.node-version',
+  'eslint.config.js',
+  'lighthouserc.json',
+  '_tests',
+])
+
 /**
- * Read the installed `@thegetty/quire-11ty` version from the engine's package.json
- * or fall back to the `.quire` version metadata file.
+ * Recursively collect relative file paths under `dirPath`.
+ *
+ * @param  {String} dirPath
+ * @param  {String} [prefix='']
+ * @return {Array<String>}
+ */
+function collectFilesRecursive(dirPath, prefix = '') {
+  const results = []
+  if (!fs.existsSync(dirPath)) return results
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const rel = prefix ? path.posix.join(prefix, entry.name) : entry.name
+    const full = path.join(dirPath, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue
+      results.push(...collectFilesRecursive(full, rel))
+    } else if (entry.isFile()) {
+      results.push(rel)
+    }
+  }
+  return results
+}
+
+/**
+ * Detect customized or extra files inside legacy root-ejected engine directories
+ * and `content/_computed/` compared against a baseline `targetEngineDir`.
  *
  * @param  {String} cwd
- * @param  {String} versionFileName
- * @return {String}
+ * @param  {String} [targetEngineDir]
+ * @return {Array<{ path: String, reason: String }>}
  */
-function readCurrentEngineVersion(cwd, versionFileName) {
-  const engineRoot = getEleventyRoot(cwd)
-  const pkgPath = path.join(engineRoot, 'package.json')
-  if (fs.existsSync(pkgPath)) {
-    try {
-      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
-      if (pkg.version) return pkg.version
-    } catch {
-      // fall back to version file
+export function detectLegacyCustomizations(cwd, targetEngineDir) {
+  const customized = []
+  const candidates = [...LEGACY_ENGINE_ENTRIES, path.posix.join('content', '_computed')]
+
+  for (const entry of candidates) {
+    if (IGNORED_DIFF_ENTRIES.has(entry)) continue
+    const legacyPath = path.join(cwd, entry)
+    if (!fs.existsSync(legacyPath)) continue
+
+    if (entry === 'package.json') {
+      if (!targetEngineDir) continue
+      try {
+        const legacyPkg = JSON.parse(fs.readFileSync(legacyPath, 'utf8'))
+        const enginePkgPath = path.join(targetEngineDir, 'package.json')
+        const enginePkg = fs.existsSync(enginePkgPath)
+          ? JSON.parse(fs.readFileSync(enginePkgPath, 'utf8'))
+          : {}
+        const engineScripts = new Set(Object.keys(enginePkg.scripts || {}))
+        const engineDeps = new Set([
+          ...Object.keys(enginePkg.dependencies || {}),
+          ...Object.keys(enginePkg.devDependencies || {}),
+        ])
+        const customScripts = Object.keys(legacyPkg.scripts || {}).filter((s) => !engineScripts.has(s))
+        const customDeps = [
+          ...Object.keys(legacyPkg.dependencies || {}),
+          ...Object.keys(legacyPkg.devDependencies || {}),
+        ].filter((d) => !engineDeps.has(d))
+        if (customScripts.length > 0 || customDeps.length > 0) {
+          const details = [
+            customScripts.length ? `scripts: ${customScripts.join(', ')}` : '',
+            customDeps.length ? `deps: ${customDeps.join(', ')}` : '',
+          ].filter(Boolean).join('; ')
+          customized.push({ path: 'package.json', reason: `custom ${details}` })
+        }
+      } catch {
+        customized.push({ path: 'package.json', reason: 'unreadable or modified' })
+      }
+      continue
+    }
+
+    const stat = fs.statSync(legacyPath)
+    if (stat.isDirectory()) {
+      const files = collectFilesRecursive(legacyPath, entry)
+      for (const relFile of files) {
+        const legacyFile = path.join(cwd, relFile)
+        if (!targetEngineDir) {
+          customized.push({ path: relFile, reason: 'legacy engine file' })
+          continue
+        }
+        const engineFile = path.join(targetEngineDir, relFile)
+        if (!fs.existsSync(engineFile)) {
+          customized.push({ path: relFile, reason: 'custom file (not in standard engine)' })
+        } else {
+          const a = fs.readFileSync(legacyFile)
+          const b = fs.readFileSync(engineFile)
+          if (!a.equals(b)) {
+            customized.push({ path: relFile, reason: 'modified compared to target engine' })
+          }
+        }
+      }
+    } else if (stat.isFile()) {
+      if (!targetEngineDir) continue
+      const engineFile = path.join(targetEngineDir, entry)
+      if (!fs.existsSync(engineFile)) {
+        customized.push({ path: entry, reason: 'custom file' })
+      } else {
+        const a = fs.readFileSync(legacyPath)
+        const b = fs.readFileSync(engineFile)
+        if (!a.equals(b)) {
+          customized.push({ path: entry, reason: 'modified compared to target engine' })
+        }
+      }
     }
   }
 
-  const versionFilePath = path.join(cwd, versionFileName)
-  if (fs.existsSync(versionFilePath)) {
-    try {
-      const info = JSON.parse(fs.readFileSync(versionFilePath, 'utf8'))
-      if (info['quire-11ty']) return info['quire-11ty']
-    } catch {
-      // ignore
-    }
-  }
-
-  return 'unknown'
+  return customized
 }
+
+/**
+ * Copy all non-node_modules legacy root-ejected engine entries and `content/_computed/`
+ * into `.quire-migration-backup/<timestamp>/` before removing them from the project root.
+ *
+ * @param  {String} cwd
+ * @return {String|null} Relative backup directory path (or null if nothing to back up)
+ */
+export function backupLegacyEngineEntries(cwd) {
+  const entriesToBackup = [
+    ...LEGACY_ENGINE_ENTRIES.filter((entry) => !IGNORED_BACKUP_ENTRIES.has(entry)),
+    path.posix.join('content', '_computed'),
+  ].filter((entry) => fs.existsSync(path.join(cwd, entry)))
+
+  if (entriesToBackup.length === 0) return null
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const relBackupDir = path.posix.join('.quire-migration-backup', timestamp)
+  const absBackupDir = path.join(cwd, relBackupDir)
+  fs.ensureDirSync(absBackupDir)
+
+  for (const entry of entriesToBackup) {
+    const src = path.join(cwd, entry)
+    const dest = path.join(absBackupDir, entry)
+    fs.ensureDirSync(path.dirname(dest))
+    fs.copySync(src, dest)
+  }
+
+  return relBackupDir
+}
+
+const readCurrentEngineVersion = readEngineVersion
 
 /**
  * Determine target `@thegetty/quire-11ty` version from `--quire-path`, `--quire-version`,
@@ -61,8 +180,12 @@ async function resolveTargetVersion(options) {
     if (!fs.existsSync(pkgPath)) {
       throw new Error(`No package.json found at local quire-11ty path: ${resolvedPath}`)
     }
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
-    return pkg.version || 'local'
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+      return pkg.version || 'local'
+    } catch (error) {
+      throw new Error(`Could not parse package.json at ${pkgPath}: ${error.message}`)
+    }
   }
 
   return quire.latest(options.quireVersion || 'latest')
@@ -132,8 +255,21 @@ export default class UpdateCommand extends Command {
       console.info(`  Target version:  ${chalk.cyan(targetVersion)}`)
 
       if (!decoupled) {
+        if (options.quirePath) {
+          const customItems = detectLegacyCustomizations(cwd, path.resolve(options.quirePath))
+          if (customItems.length > 0) {
+            console.info('')
+            console.info(chalk.yellow(`  Detected ${customItems.length} customized legacy engine file(s) that will be backed up to .quire-migration-backup/:`))
+            for (const item of customItems.slice(0, 10)) {
+              console.info(chalk.dim(`    - ${item.path} (${item.reason})`))
+            }
+            if (customItems.length > 10) {
+              console.info(chalk.dim(`    ... and ${customItems.length - 10} more`))
+            }
+          }
+        }
         console.info('')
-        console.info(chalk.yellow('This project uses the legacy ejected layout. Run "quire update --migrate" to move the engine into .quire-engine/ for safe future updates.'))
+        console.info(chalk.yellow('This project uses the legacy ejected layout. Run "quire update --migrate" to move the engine into .quire-engine/ (legacy root files will be backed up to .quire-migration-backup/).'))
       } else if (isNewer) {
         console.info('')
         console.info(chalk.green(`Update available: ${currentVersion} -> ${targetVersion}. Run "quire update" to apply.`))
@@ -154,7 +290,7 @@ export default class UpdateCommand extends Command {
         'To avoid overwriting custom template edits, "quire update" will not modify root-ejected files automatically.'
       )
       console.error(
-        chalk.cyan('Run "quire update --migrate" to safely move the Quire engine into .quire-engine/ (your content/ folder is never touched).')
+        chalk.cyan('Run "quire update --migrate" to safely move the Quire engine into .quire-engine/ (existing root engine files will be backed up to .quire-migration-backup/ and your content/ pages & data are never touched).')
       )
       process.exitCode = 1
       return
@@ -202,6 +338,9 @@ export default class UpdateCommand extends Command {
       return
     }
 
+    let customizedFiles = []
+    let migrationBackupDir = null
+
     // Atomic swap with rollback protection
     try {
       if (decoupled) {
@@ -209,6 +348,10 @@ export default class UpdateCommand extends Command {
         fs.moveSync(tmpEngineDir, engineDir, { overwrite: true })
         fs.removeSync(backupEngineDir)
       } else {
+        // Detect any author customizations & back up legacy root engine files BEFORE removing anything
+        customizedFiles = detectLegacyCustomizations(cwd, tmpEngineDir)
+        migrationBackupDir = backupLegacyEngineEntries(cwd)
+
         // Migrating legacy root-ejected project into `.quire-engine/`
         fs.moveSync(tmpEngineDir, engineDir, { overwrite: true })
 
@@ -232,6 +375,9 @@ export default class UpdateCommand extends Command {
       }
       fs.removeSync(tmpEngineDir)
       console.error(chalk.red(`[quire update] Failed while swapping engine files: ${error.message}`))
+      if (migrationBackupDir) {
+        console.error(chalk.yellow(`Your legacy engine files were backed up to ${migrationBackupDir}/.`))
+      }
       process.exitCode = 1
       return
     }
@@ -240,14 +386,20 @@ export default class UpdateCommand extends Command {
     quire.syncEngineAssets(engineDir, cwd, { preserveCustomJs: true })
     quire.ensureGitignoreEntries(cwd)
 
-    // Update `.quire` metadata file
+    // Update `.quire` metadata file safely (preserve existing fields or legacy plain-text version)
     const versionFilePath = path.join(cwd, versionFileName)
     let versionInfo = {}
     if (fs.existsSync(versionFilePath)) {
-      try {
-        versionInfo = JSON.parse(fs.readFileSync(versionFilePath, 'utf8'))
-      } catch {
-        versionInfo = {}
+      const raw = fs.readFileSync(versionFilePath, 'utf8').trim()
+      if (raw.startsWith('{')) {
+        try {
+          versionInfo = JSON.parse(raw)
+        } catch {
+          console.warn(chalk.yellow(`[quire update] Warning: existing ${versionFileName} was invalid JSON; resetting version metadata.`))
+          versionInfo = {}
+        }
+      } else if (raw) {
+        versionInfo = { cli: '<=1.0.0.rc-7', previousQuire11ty: raw }
       }
     }
     versionInfo['quire-11ty'] = targetVersion
@@ -263,13 +415,32 @@ export default class UpdateCommand extends Command {
       '',
       `Version: ${chalk.dim(currentVersion)} -> ${chalk.cyan.bold(targetVersion)}`,
       `Engine:  ${chalk.bold(`${ENGINE_DIR_NAME}/`)}`,
-      '',
-      chalk.dim('Your content/ folder (pages, YAML data, images, styles, theme.yaml, and custom.js) was left untouched.'),
-      chalk.dim('Run "quire validate" or "quire preview" to verify your publication.')
     ]
 
+    if (migrationBackupDir) {
+      lines.push(`Backup:  ${chalk.yellow(`${migrationBackupDir}/`)}`)
+    }
+
+    if (customizedFiles.length > 0) {
+      lines.push('')
+      lines.push(chalk.yellow.bold(`⚠ ${customizedFiles.length} customized legacy file(s) preserved in ${migrationBackupDir}/:`))
+      for (const item of customizedFiles.slice(0, 12)) {
+        lines.push(chalk.yellow(`  • ${item.path} (${item.reason})`))
+      }
+      if (customizedFiles.length > 12) {
+        lines.push(chalk.yellow(`  ... and ${customizedFiles.length - 12} more`))
+      }
+      lines.push(chalk.dim('Review or port these customizations from the backup folder, then delete it when ready.'))
+    }
+
+    lines.push(
+      '',
+      chalk.dim('Your content/ pages, YAML data, images, styles, theme.yaml, and custom.js were left untouched.'),
+      chalk.dim('Run "quire validate" or "quire preview" to verify your publication.')
+    )
+
     console.info(boxen(lines.join('\n'), {
-      borderColor: 'green',
+      borderColor: customizedFiles.length > 0 ? 'yellow' : 'green',
       borderStyle: 'round',
       margin: 1,
       padding: 1

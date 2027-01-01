@@ -45,12 +45,17 @@ export default class PreviewCommand extends Command {
       console.debug('[CLI] Command \'%s\' called with arguments [%o] and options %o', this.name(), options)
     }
 
-    if (options['11ty'] === 'cli') {
-      if (options.debug) console.debug('[CLI] running eleventy using lib/11ty cli')
-      await cli.serve(options)
-    } else {
-      if (options.debug) console.debug('[CLI] running eleventy using lib/11ty api')
-      await api.serve(options)
+    try {
+      if (options['11ty'] === 'cli') {
+        if (options.debug) console.debug('[CLI] running eleventy using lib/11ty cli')
+        await cli.serve(options)
+      } else {
+        if (options.debug) console.debug('[CLI] running eleventy using lib/11ty api')
+        await api.serve(options)
+      }
+    } catch (error) {
+      if (options.debug) console.error(error)
+      process.exitCode = error.exitCode || 1
     }
   }
 

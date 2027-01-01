@@ -16,19 +16,18 @@ export default async (name = 'epubjs', options = {}) => {
   switch (normalizedName) {
     case 'epubjs': {
       lib.name = 'Epub.js'
-      lib.options = {}
+      lib.options = options
       lib.path = path.join(__dirname, 'epub.js')
       break
     }
     case 'pandoc': {
       lib.name = 'Pandoc'
-      lib.options = {}
+      lib.options = options
       lib.path = path.join(__dirname, 'pandoc.js')
       break
     }
     default:
-      console.error(`[CLI:lib/pdf] Unrecognized EPUB library '${name}'`)
-      return
+      throw new Error(`[CLI:lib/epub] Unrecognized EPUB library '${name}'. Supported libraries: epubjs, pandoc.`)
   }
 
   const { default: epubLib } = await dynamicImport(lib.path)

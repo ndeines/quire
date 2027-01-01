@@ -97,15 +97,24 @@ export default function (eleventyConfig) {
         }
       })
 
-    const publisher = {
-      type: 'Organization',
-      name: publication.publisher.name,
-      location: {
-        type: 'PostalAddress',
-        addressLocality: publication.publisher.location
-      },
-      identifier: publication.publisher.url
-    }
+    const firstPublisher = Array.isArray(publication.publisher)
+      ? publication.publisher[0]
+      : publication.publisher
+    const publisher = firstPublisher
+      ? {
+          type: 'Organization',
+          name: firstPublisher.name,
+          location: {
+            type: 'PostalAddress',
+            addressLocality: firstPublisher.location
+          },
+          identifier: firstPublisher.url
+        }
+      : undefined
+
+    const latestRevision = Array.isArray(publication.revision_history)
+      ? publication.revision_history.find((item) => item && item.date)
+      : publication.revision_history
 
     const promoFigure = getFigureMedia('promo-image')
     const Article = {
@@ -119,14 +128,14 @@ export default function (eleventyConfig) {
         about,
         author: [...publicationContributors],
         datePublished: publication.pub_date,
-        dateModified: publication.revision_history.date,
-        image: promoFigure.derivatives.full.paths.uri,
-        license: publication.license.url,
-        keywords: publication.subject
+        dateModified: latestRevision?.date,
+        image: promoFigure?.derivatives?.full?.paths?.uri,
+        license: publication.license?.url,
+        keywords: (publication.subject || [])
           .filter(({ type }) => type === 'keyword')
-          .map((name) => name)
-          .toString(),
-        publisher: [publisher],
+          .map(({ name }) => name)
+          .join(', '),
+        publisher: publisher ? [publisher] : [],
         url: publication.url
       },
       url: canonicalURL

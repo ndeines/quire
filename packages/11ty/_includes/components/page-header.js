@@ -1,7 +1,6 @@
+import { checkPagePDF } from '#lib/pdf/checkPagePdf.js'
 import { html } from '#lib/common-tags/index.js'
 import path from 'node:path'
-
-import checkFormat from '../../_plugins/collections/filters/output.js'
 
 /**
  * Publication page header
@@ -17,30 +16,6 @@ export default function (eleventyConfig) {
   const { imageDir } = eleventyConfig.globalData.config.figures
 
   const pdfConfig = eleventyConfig.globalData.config.pdf
-
-  /**
-   * @function checkPagePDF
-   *
-   * @param {Object} config pdf object from Quire config
-   * @param {Array<string>,string,undefined} outputs outputs setting from page frontmatter
-   * @param {bool} frontmatterSetting pdf page setting from page frontmatter
-   *
-   * Check if the PDF link should be generated for this page
-   */
-  const checkPagePDF = (config, outputs, frontmatterSetting) => {
-    // Is the output being created?
-    if (!checkFormat('pdf', { data: { outputs } })) {
-      return false
-    }
-
-    // Are the footer links set?
-    if (config.pagePDF.accessLinks.find((al) => al.header === true) === undefined) {
-      return false
-    }
-
-    // Return the core logic check
-    return (config.pagePDF.output === true && frontmatterSetting !== false) || frontmatterSetting === true
-  }
 
   return function (params) {
     const {

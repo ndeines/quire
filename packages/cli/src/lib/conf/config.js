@@ -29,7 +29,7 @@ const config = new Conf({
   projectSuffix: '',
   projectVersion: version,
   schema,
-  watch: true,
+  watch: false,
 })
 
 export default config

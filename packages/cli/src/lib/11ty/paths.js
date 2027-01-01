@@ -69,33 +69,49 @@ export const getEleventyRoot = (root = projectRoot) => {
  * @param  {String} [root=projectRoot]
  * @return {Boolean}
  */
-export const isDecoupledProject = (root = projectRoot) => {
+export const isDecoupledProject = (root = process.cwd()) => {
   return fs.existsSync(path.join(root, ENGINE_DIR_NAME, eleventyConfig))
+}
+
+/**
+ * Resolve all Eleventy and project paths dynamically for a given `rootDir`
+ * (defaults to `process.cwd()` at call time, never frozen at module import time).
+ *
+ * @param  {String} [rootDir=process.cwd()]
+ * @return {Object}
+ */
+export function resolveProjectPaths(rootDir = process.cwd()) {
+  const resolvedRoot = path.resolve(rootDir)
+  const resolvedEleventyRoot = getEleventyRoot(resolvedRoot)
+  const inputDir = path.join(resolvedRoot, 'content')
+  const hasLocalComputedData = fs.existsSync(path.join(inputDir, '_computed'))
+
+  return {
+    projectRoot: resolvedRoot,
+    eleventyRoot: resolvedEleventyRoot,
+    isDecoupled: isDecoupledProject(resolvedRoot),
+    config: path.join(resolvedEleventyRoot, '.eleventy.js'),
+    input: 'content',
+    output: '_site',
+    epub: '_epub',
+    data: hasLocalComputedData
+      ? '_computed'
+      : path.relative(inputDir, path.join(resolvedEleventyRoot, 'content', '_computed')),
+    includes: path.relative(inputDir, path.join(resolvedEleventyRoot, '_includes')),
+    layouts: path.relative(inputDir, path.join(resolvedEleventyRoot, '_layouts')),
+    public: './public',
+  }
 }
 
 export const eleventyRoot = getEleventyRoot(projectRoot)
 
-const inputDir = path.join(projectRoot, 'content')
-const hasLocalComputedData = fs.existsSync(path.join(inputDir, '_computed'))
-
 export default {
-  /**
-   * An absolute path to eleventy config module
-   */
-  config: path.join(eleventyRoot, '.eleventy.js'),
-  /**
-   * Paths _relative to_ projectRoot (cwd when running Eleventy)
-   */
+  get config() { return resolveProjectPaths().config },
   input: 'content',
   output: '_site',
   epub: '_epub',
-  /**
-   * Paths _relative to_ the `input` directory
-   */
-  data: hasLocalComputedData
-    ? '_computed'
-    : path.relative(inputDir, path.join(eleventyRoot, 'content', '_computed')),
-  includes: path.relative(inputDir, path.join(eleventyRoot, '_includes')),
-  layouts: path.relative(inputDir, path.join(eleventyRoot, '_layouts')),
+  get data() { return resolveProjectPaths().data },
+  get includes() { return resolveProjectPaths().includes },
+  get layouts() { return resolveProjectPaths().layouts },
   public: './public',
 }

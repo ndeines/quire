@@ -24,8 +24,13 @@ async function loadConfig(configPath) {
     return undefined
   }
 
-  const data = fs.readFileSync(configPath)
-  let config = yaml.load(data)
+  let config
+  try {
+    const data = fs.readFileSync(configPath, 'utf8')
+    config = yaml.load(data) || {}
+  } catch (error) {
+    throw new Error(`Could not parse ${configPath}: ${error.message}`)
+  }
 
   // NB: Schemas and validators are specific to the 11ty version of the project being built
   const schemaPath = path.join(eleventyRoot, '_plugins', 'schemas', 'config.json')
@@ -37,12 +42,7 @@ async function loadConfig(configPath) {
     const schemaJSON = fs.readFileSync(schemaPath)
     const schema = JSON.parse(schemaJSON)
 
-    try {
-      config = validateUserConfig('config', config, { config: schema })
-    } catch (error) {
-      console.error(error)
-      process.exit(1)
-    }
+    config = validateUserConfig('config', config, { config: schema })
   }
 
   return config
@@ -87,43 +87,56 @@ export default class PDFCommand extends Command {
     const publicationInput = path.join(projectRoot, paths.output, 'pdf.html')
     const coversInput = path.join(projectRoot, paths.output, 'pdf-covers.html')
 
-    const quireConfig = await loadConfig(path.join(projectRoot, 'content', '_data', 'config.yaml'))
+    let quireConfig
+    try {
+      quireConfig = await loadConfig(path.join(projectRoot, 'content', '_data', 'config.yaml'))
+    } catch (error) {
+      console.error(chalk.red(`[quire pdf]: ${error.message || error}`))
+      process.exitCode = 1
+      return
+    }
 
     if (quireConfig === undefined) {
       console.error(chalk.red(`[quire pdf]: Unable to find a configuration file at ${path.join(projectRoot, 'content', '_data', 'config.yaml')}\nIs the command being run in a Quire project?`))
-      process.exit(1)
+      process.exitCode = 1
+      return
     }
 
     if (!fs.existsSync(publicationInput)) {
       if (options.build === false) {
         console.error(chalk.red(`[quire pdf]: Unable to find PDF input at ${publicationInput}\nPlease first run the 'quire build' command.`))
-        process.exit(1)
+        process.exitCode = 1
+        return
       }
       console.info('Site build not found — running "quire build" first...')
-      clean(projectRoot, paths, options)
+      await clean(projectRoot, paths, options)
       await cli.build(options)
     }
 
-    const output = quireConfig.pdf !== undefined
-      ? path.join(projectRoot, paths.output, quireConfig.pdf.outputDir, `${quireConfig.pdf.filename}.pdf`)
+    const pdfConf = quireConfig?.pdf && typeof quireConfig.pdf === 'object' ? quireConfig.pdf : null
+    const output = pdfConf
+      ? path.join(projectRoot, paths.output, pdfConf.outputDir || '/_assets/downloads', `${pdfConf.filename || 'publication'}.pdf`)
       : path.join(projectRoot, `${options.lib}.pdf`)
 
     try {
-      const pdfLib = await libPdf(options.lib, { ...options, pdfConfig: quireConfig.pdf })
+      const pdfLib = await libPdf(options.lib, { ...options, pdfConfig: pdfConf })
       await pdfLib(publicationInput, coversInput, output)
 
       if (!fs.existsSync(output)) {
         console.error(chalk.red(`[quire pdf]: PDF generation finished without creating ${output}.`))
-        process.exit(1)
+        process.exitCode = 1
+        return
       }
 
       const relOutput = path.relative(projectRoot, output) || output
       console.info(chalk.green(`PDF generated: ${relOutput}`))
 
-      if (options.open) open(output)
+      if (options.open) {
+        await open(output).catch(() => {})
+      }
     } catch (error) {
       console.error(chalk.red(`[quire pdf]: ${error.message || error}`))
-      process.exit(1)
+      process.exitCode = 1
     }
   }
 

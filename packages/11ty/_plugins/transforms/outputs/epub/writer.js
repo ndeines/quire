@@ -16,6 +16,7 @@ export default (outputDir) => {
       fs.writeFileSync(dest, content)
     } catch (error) {
       logger.error(`Error writing EPUB file ${dest}. ${error}`)
+      throw error
     }
   }
 }

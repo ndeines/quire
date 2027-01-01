@@ -78,7 +78,7 @@ test('PDF transform should only relativize internal URLs', async (t) => {
 
   // Call the transform with a faked `page` for `this`
   // NB: epub transform returns unmodified content
-  transform.call({ outputPath: 'test.html' }, eleventyConfig, collections, content)
+  await transform.call({ outputPath: 'test.html' }, eleventyConfig, collections, content)
 
   // Parse the output stored by the transform
   const rendered = collections.pdf.at(0).sectionElement
@@ -117,7 +117,7 @@ test('PDF transform should emit `section` tags for accordions', async (t) => {
   const collections = { pdf: [{ path: 'test.md', outputPath: 'test.html', data: { title: 'Test Page' } }] }
 
   // Run the transform on the accordion content with the mocked configuration and collections
-  transform.call({ outputPath: 'test.html' }, eleventy.writer.userConfig, collections, accordionHtml)
+  await transform.call({ outputPath: 'test.html' }, eleventy.writer.userConfig, collections, accordionHtml)
 
   // Parse the output stored by the transform
   const rendered = collections.pdf.at(0).sectionElement

@@ -14,9 +14,6 @@ const fakeFs = {
 const fakeParser = () => (filepath) => ({ figure_list: eleventyStub.config.figure_list })
 const fakeValidator = { validateUserConfig: (k, v) => v }
 const fakeChalk = () => ({ error: console.error, warn: console.warn })
-const fakeExit = sinon.stub(process, 'exit').callsFake(() => {
-  throw new Error('exited with a non-zero exit code: 1')
-})
 
 const eleventyStub = {
   config: {
@@ -99,6 +96,5 @@ test('Validate Figures throws missing id error', async (t) => {
     badGlobalData(eleventyConfig, directoryConfig)
   })
 
-  t.is(error.message, 'exited with a non-zero exit code: 1')
-  fakeExit.restore()
+  t.regex(error.message, /contains an entry with no "id"/)
 })

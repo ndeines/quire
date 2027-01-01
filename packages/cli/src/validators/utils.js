@@ -7,7 +7,7 @@ import path from 'node:path'
 import { getEleventyRoot, projectRoot } from '#lib/11ty/index.js'
 import yaml from 'js-yaml'
 
-const IMAGE_KEYS = new Set(['src', 'image', 'logo'])
+const IMAGE_KEYS = new Set(['src', 'image', 'logo', 'poster', 'printImage', 'staticInlineFigureImage'])
 const EXTERNAL_URL_PATTERN = /^https?:\/\//i
 const CURLY_QUOTE_PATTERN = /[“”‘’]/
 
@@ -23,8 +23,10 @@ export function getSchemaForDocument(file) {
   try {
     return JSON.parse(fs.readFileSync(schemaPath, 'utf8'))
   } catch (error) {
-    console.warn(`Warning: Could not parse schema for document ${schemaName} at path: ${schemaPath}.`)
-    return null
+    throw new YamlValidationError(
+      file,
+      `Internal error: Could not parse schema for "${schemaName}" at ${schemaPath}: ${error.message}`
+    )
   }
 }
 
@@ -110,6 +112,21 @@ function checkImageExists(label, src, rootDir = projectRoot) {
   return message
 }
 
+function checkLocalFontExists(font, rootDir = projectRoot) {
+  const src = font?.src
+  if (!src || typeof src !== 'string' || !src.trim()) return null
+  if (EXTERNAL_URL_PATTERN.test(src)) return null
+
+  const clean = src.trim().replace(/^\/+/, '')
+  const candidates = [
+    path.join(rootDir, 'content', '_assets', clean),
+    path.join(rootDir, 'content', clean),
+    path.join(rootDir, 'content', '_assets', 'fonts', clean)
+  ]
+  if (candidates.some((p) => fs.existsSync(p))) return null
+  return `Local font "${font.family || src}" file not found at "content/_assets/${clean}"`
+}
+
 export function validateImagePaths(doc, file = '', rootDir = projectRoot) {
   const errors = []
 
@@ -135,6 +152,10 @@ export function validateImagePaths(doc, file = '', rootDir = projectRoot) {
     pushIfError(checkImageExists(`Contributor "${contributor.id || contributor.last_name || 'unknown'}" image`, contributor.image, rootDir))
   }
 
+  for (const font of doc?.typography?.local_fonts || []) {
+    pushIfError(checkLocalFontExists(font, rootDir))
+  }
+
   if (errors.length) {
     const prefix = file ? `Error in ${file}:\n` : ''
     throw new YamlValidationError(file, `${prefix}${errors.join('\n')}`)
@@ -142,8 +163,25 @@ export function validateImagePaths(doc, file = '', rootDir = projectRoot) {
 }
 
 /**
+ * Normalize an `outline.yaml` page path string cleanly.
+ *
+ * @param  {String} rawPath
+ * @return {String}
+ */
+export function normalizeOutlinePath(rawPath) {
+  return String(rawPath || '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/^\/+/, '')
+    .replace(/^content\//, '')
+    .replace(/\/+$/, '')
+}
+
+/**
  * Validate page paths listed in optional `content/_data/outline.yaml`.
- * Checks that every referenced page exists under `content/` and flags duplicates.
+ * Checks that every referenced page exists under `content/` and flags duplicates
+ * (including alias duplicates such as `"about"` and `"about.md"`).
  *
  * @param  {Object|null|undefined} doc
  * @param  {String} [file='']
@@ -160,27 +198,14 @@ export function validateOutlinePaths(doc, file = '', rootDir = projectRoot) {
     const rawPath = typeof item === 'string' ? item : item?.path
     if (!rawPath || typeof rawPath !== 'string') continue
 
-    const canonical = rawPath
-      .trim()
-      .replace(/\\/g, '/')
-      .replace(/^\.\//, '')
-      .replace(/^\/+/, '')
-      .replace(/^content\//, '')
-      .replace(/\/+$/, '')
-
-    if (seen.has(canonical)) {
-      errors.push(`Duplicate page entry "${rawPath}" in outline.yaml.`)
-      continue
-    }
-    seen.add(canonical)
-
+    const canonical = normalizeOutlinePath(rawPath)
     const candidates = [
       path.join(contentDir, canonical),
       path.join(contentDir, `${canonical}.md`),
       path.join(contentDir, canonical, 'index.md')
     ]
 
-    const exists = candidates.some((candidate) => {
+    const matchedFile = candidates.find((candidate) => {
       try {
         return fs.existsSync(candidate) && fs.statSync(candidate).isFile()
       } catch {
@@ -188,7 +213,17 @@ export function validateOutlinePaths(doc, file = '', rootDir = projectRoot) {
       }
     })
 
-    if (!exists) {
+    const dedupeKey = matchedFile
+      ? path.relative(contentDir, matchedFile).split(path.sep).join('/')
+      : canonical
+
+    if (seen.has(dedupeKey)) {
+      errors.push(`Duplicate page entry "${rawPath}" in outline.yaml.`)
+      continue
+    }
+    seen.add(dedupeKey)
+
+    if (!matchedFile) {
       errors.push(`Page "${rawPath}" was not found under "content/".`)
     }
   }
@@ -200,15 +235,21 @@ export function validateOutlinePaths(doc, file = '', rootDir = projectRoot) {
 }
 
 /**
- * Lifted from packages/11ty/_plugins/globalData
- * Throws an error if data contains duplicate ids
+ * Aligned with packages/11ty/_plugins/globalData `validateObjectIds`:
+ * Throws an error if an array of ID-bearing objects contains missing or duplicate IDs.
  * @param  {Object|Array} data
  */
-export const checkForDuplicateIds = function (data, file) {
+export const checkForDuplicateIds = function (data, file, key = '') {
   if (!data) return
 
   if (Array.isArray(data)) {
-    if (data.every((item) => item && typeof item === 'object' && Object.hasOwn(item, 'id'))) {
+    const hasObjectWithId = data.length > 0 && data.some((item) => item !== null && typeof item === 'object' && Object.hasOwn(item, 'id'))
+    if (hasObjectWithId) {
+      const hasMissingId = data.some((item) => !item || typeof item !== 'object' || item.id === undefined || item.id === null || item.id === '')
+      if (hasMissingId) {
+        const label = key ? ` in "${key}"` : ''
+        throw new YamlDuplicateIdError(file, `Error in ${file}: Entry missing required "id"${label}`)
+      }
       const duplicates = data.filter((a, index) => {
         return index !== data.findIndex((b) => b.id === a.id)
       })
@@ -220,8 +261,8 @@ export const checkForDuplicateIds = function (data, file) {
   }
 
   if (typeof data === 'object') {
-    Object.keys(data).forEach((key) => {
-      checkForDuplicateIds(data[key], file)
+    Object.keys(data).forEach((childKey) => {
+      checkForDuplicateIds(data[childKey], file, childKey)
     })
   }
 }
@@ -229,7 +270,7 @@ export const checkForDuplicateIds = function (data, file) {
 /**
  * Recursively list markdown files under a directory, ignoring _assets/_data/_computed
  */
-function listMarkdownFiles(dir, files = []) {
+export function listMarkdownFiles(dir, files = []) {
   if (!fs.existsSync(dir)) return files
   const entries = fs.readdirSync(dir, { withFileTypes: true })
   for (const entry of entries) {
@@ -320,6 +361,10 @@ export function validateContentPages(rootDir = projectRoot, data = {}) {
     if (typeof frontmatter.image === 'string' && frontmatter.image.trim()) {
       const imgErr = checkImageExists('Page image', frontmatter.image, rootDir)
       if (imgErr) pageErrors.push(imgErr)
+    }
+    if (typeof frontmatter.cover === 'string' && frontmatter.cover.trim()) {
+      const coverErr = checkImageExists('Page cover', frontmatter.cover, rootDir)
+      if (coverErr) pageErrors.push(coverErr)
     }
 
     // Check contributor ID references against publication.yaml

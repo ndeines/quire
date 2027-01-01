@@ -27,6 +27,9 @@ export function isEmpty (dirpath) {
       .filter((file) => !ignoreFiles.includes(file))
     return !files.length
   } catch (error) {
+    if (error && (error.code === 'EACCES' || error.code === 'EPERM' || error.code === 'ENOTDIR')) {
+      throw new Error(`Cannot read "${dirpath}": ${error.message}`, { cause: error })
+    }
     console.debug(error)
     return false
   }

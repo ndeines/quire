@@ -9,56 +9,89 @@
         "type": "object",
         "required": ["id"],
         "properties": {
-          "id": { "type": "string" },
+          "id": { "type": ["string", "number"] },
 
-          "label": { "type": "string" },
+          "label": { "type": ["string", "null"] },
 
-          "src": { "type": "string" },
+          "src": { "type": ["string", "null"] },
 
-          "caption": { "type": "string" },
+          "caption": { "type": ["string", "null"] },
 
           "credit": { "type": ["string", "null"] },
 
           "alt": { "type": ["string", "null"] },
 
-          "poster": { "type": "string" },
+          "poster": { "type": ["string", "null"] },
+
+          "printImage": { "type": ["string", "null"] },
+
+          "staticInlineFigureImage": { "type": ["string", "null"] },
+
+          "iiif_image": { "type": ["string", "null"] },
+
+          "iiifContent": { "type": ["string", "null"] },
+
+          "canvasId": { "type": ["string", "null"] },
+
+          "manifestId": { "type": ["string", "null"] },
+
+          "region": { "type": ["string", "null"] },
 
           "download": { "type": "boolean" },
 
           "zoom": { "type": "boolean" },
 
+          "startCanvasIndex": { "type": "integer" },
+
           "media_id": {
             "oneOf": [
               { "type": "string" },
-              { "type": "number" }
+              { "type": "number" },
+              { "type": "null" }
             ]
           },
 
           "media_type": {
             "type": "string",
-            "enum": ["youtube", "soundcloud", "table"]
+            "enum": ["image", "soundcloud", "table", "video", "vimeo", "youtube"]
+          },
+
+          "sequences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "start": { "type": ["string", "null"] },
+                "transition": { "type": "number" }
+              }
+            }
           },
 
           "annotations": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["input", "items"],
+              "required": ["items"],
               "properties": {
                 "input": {
                   "type": "string",
                   "enum": ["radio", "checkbox"]
                 },
+                "title": { "type": ["string", "null"] },
                 "items": {
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "src": { "type": "string" },
-                      "label": { "type": "string" },
+                      "id": { "type": ["string", "number"] },
+                      "src": { "type": ["string", "null"] },
+                      "label": { "type": ["string", "null"] },
+                      "text": { "type": ["string", "null"] },
+                      "region": { "type": ["string", "null"] },
+                      "target": { "type": ["string", "null"] },
                       "selected": { "type": "boolean" }
-                    },
-                    "required": ["src"]
+                    }
                   }
                 }
               }

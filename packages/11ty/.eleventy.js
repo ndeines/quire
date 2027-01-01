@@ -53,8 +53,6 @@ import vitePlugin from '#plugins/vite/index.js'
 import chalkFactory from '#lib/chalk/index.js'
 
 const engineDir = path.dirname(fileURLToPath(import.meta.url))
-const engineRelative = path.relative(process.cwd(), engineDir) || '.'
-const engineRelativePosix = engineRelative.split(path.sep).join('/')
 
 // Read package.json manually for now, see: https://github.com/11ty/eleventy/issues/3128
 // When issue merged, use: import packageJSON from './package.json' with { type: 'json' };
@@ -65,11 +63,6 @@ const packageJSON = JSON.parse(
 // eslint-disable-next-line no-unused-vars
 const { error } = chalkFactory('eleventy config')
 
-const inputDir = process.env.ELEVENTY_INPUT || 'content'
-const outputDir = process.env.ELEVENTY_OUTPUT || '_site'
-const publicDir = process.env.ELEVENTY_ENV === 'production' ? 'public' : false // publicDir should be set explicitly to false in development
-const debugLog = process.env.QUIRE_DEBUG_LOG === true
-
 /**
  * Eleventy configuration
  * @see {@link https://www.11ty.dev/docs/config/ Configuring 11ty}
@@ -78,6 +71,12 @@ const debugLog = process.env.QUIRE_DEBUG_LOG === true
  * @return     {Object}  A modified eleventy configuation
  */
 export default async function (eleventyConfig) {
+  const engineRelative = path.relative(process.cwd(), engineDir) || '.'
+  const engineRelativePosix = engineRelative.split(path.sep).join('/')
+  const inputDir = process.env.ELEVENTY_INPUT || 'content'
+  const outputDir = process.env.ELEVENTY_OUTPUT || '_site'
+  const publicDir = process.env.ELEVENTY_ENV === 'production' ? 'public' : false // publicDir should be set explicitly to false in development
+  const debugLog = Boolean(process.env.QUIRE_DEBUG_LOG && process.env.QUIRE_DEBUG_LOG !== 'false')
   const dataDir = process.env.ELEVENTY_DATA || '_computed'
   const includesDir = process.env.ELEVENTY_INCLUDES || path.join('..', '_includes')
   const layoutsDir = process.env.ELEVENTY_LAYOUTS || path.join('..', '_layouts')
@@ -248,7 +247,7 @@ export default async function (eleventyConfig) {
   eleventyConfig.addPlugin(EleventyRenderPlugin)
 
   // Uses RenderPlugin so must load second
-  sitemapPlugin(eleventyConfig, collections)
+  await sitemapPlugin(eleventyConfig, collections)
 
   /**
    * Add plugin for WebC support

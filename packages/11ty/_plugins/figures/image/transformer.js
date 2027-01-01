@@ -61,7 +61,11 @@ export default class Transformer {
       ({ ext, name } = path.parse(inputSource))
     }
 
-    const format = this.formats.find(({ input }) => input.includes(ext))
+    const normalizedExt = ext.toLowerCase()
+    const format = this.formats.find(({ input }) => input.includes(normalizedExt) || input.includes(ext))
+    if (!format) {
+      throw new Error(`Unsupported image format "${ext}" for "${inputSource}"`)
+    }
     const outputPath = path.join(this.outputRoot, outputDir, name, `${transformation.name}${format.output}`)
 
     fs.ensureDirSync(path.parse(outputPath).dir)
@@ -87,11 +91,9 @@ export default class Transformer {
       const image = await Fetch(imageUrl.href)
       const buf = Buffer.from(image)
 
-      return new Promise((resolve, reject) => {
-        fs.createWriteStream(outputPath).write(buf)
-        logger.debug(`Wrote buffer to ${outputPath}`)
-        resolve()
-      })
+      await fs.writeFile(outputPath, buf)
+      logger.debug(`Wrote buffer to ${outputPath}`)
+      return
     }
 
     /**

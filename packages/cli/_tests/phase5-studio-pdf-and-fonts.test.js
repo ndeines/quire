@@ -297,6 +297,8 @@ test('Phase 5 Studio API supports uploads, Figures CRUD, Artwork Edit/Delete, Re
   t.is(parsedPub.contributor.length, 2)
 
   // 6. Theme local_fonts + print.base_font_size save & schema validate cleanly
+  fs.ensureDirSync(path.join(dir, 'content', '_assets', 'fonts'))
+  fs.writeFileSync(path.join(dir, 'content', '_assets', 'fonts', 'foundry-regular.woff2'), 'dummy-woff2')
   const themePut = await fetch(`${baseUrl}/api/theme`, {
     body: JSON.stringify({
       theme: {

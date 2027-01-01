@@ -41,20 +41,26 @@ export default class InfoCommand extends Command {
       )
     }
 
-    // Load filename from config with a default constraint if it doesn't exist
-    const versionFileName = this.config.get('versionFile')
-    let versionInfo = { cli: '<=1.0.0.rc-7' }
+    // Load filename from config with a default fallback if it doesn't exist
+    const versionFileName = this.config.get('versionFile') || '.quire'
+    let versionInfo = { cli: 'unknown' }
 
-    try {
-      const versionFileData = fs.readFileSync(versionFileName, { encoding: 'utf8' })
-
-      versionInfo = JSON.parse(versionFileData)
-    } catch (error) {
-      console.warn(
-        'This project was generated with the quire-cli prior to version 1.0.0.rc-8. Updating the version file to the new format, though this project\'s version file will not contain specific starter version information.'
-      )
-
-      fs.writeFileSync(versionFileName, JSON.stringify(versionInfo))
+    if (fs.existsSync(versionFileName)) {
+      try {
+        const raw = fs.readFileSync(versionFileName, { encoding: 'utf8' }).trim()
+        if (raw.startsWith('{')) {
+          versionInfo = JSON.parse(raw)
+        } else if (raw) {
+          console.warn(
+            'This project uses a legacy pre-1.0.0.rc-8 .quire version file (read-only; run "quire update --migrate" to upgrade metadata).'
+          )
+          versionInfo = { cli: '<=1.0.0.rc-7', 'quire-11ty': raw }
+        }
+      } catch (error) {
+        console.warn(
+          `Warning: Could not parse ${versionFileName} (${error.message}). Leaving the file untouched.`
+        )
+      }
     }
 
     const cwd = process.cwd()
@@ -69,14 +75,18 @@ export default class InfoCommand extends Command {
         items: [
           {
             name: 'quire-cli',
-            get: () => versionInfo.cli,
+            get: () => versionInfo.cli || 'unknown',
           },
           {
             name: 'quire-11ty',
             get: () => {
               if (fs.existsSync(enginePkgPath)) {
-                const { version } = JSON.parse(fs.readFileSync(enginePkgPath, 'utf8'))
-                return version
+                try {
+                  const { version } = JSON.parse(fs.readFileSync(enginePkgPath, 'utf8'))
+                  if (version) return version
+                } catch {
+                  // fall back to .quire version metadata
+                }
               }
               return versionInfo['quire-11ty'] || 'unknown'
             },
@@ -87,7 +97,7 @@ export default class InfoCommand extends Command {
           },
           {
             name: 'starter',
-            get: () => versionInfo.starter,
+            get: () => versionInfo.starter || 'not recorded',
           },
         ],
       },

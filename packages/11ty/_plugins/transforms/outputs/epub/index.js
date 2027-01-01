@@ -1,5 +1,5 @@
-import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
+import { getSassOptions } from '#lib/sass/index.js'
 import manifestFactory from './manifest.js'
 import path from 'node:path'
 import * as sass from 'sass'
@@ -49,18 +49,7 @@ export default (eleventyConfig, collections) => {
     /**
      * Copy styles
      */
-    const engineNodeModules = fileURLToPath(new URL('../../../../node_modules', import.meta.url))
-    const sassOptions = {
-      api: 'modern-compiler',
-      loadPaths: [path.resolve('node_modules'), engineNodeModules],
-      quietDeps: true,
-      silenceDeprecations: [
-        'color-functions',
-        'global-builtin',
-        'if-function',
-        'import'
-      ]
-    }
+    const sassOptions = getSassOptions()
 
     const stylesPath = path.resolve(eleventyConfig.directoryAssignments.input, assetsDir, 'styles', 'epub.scss')
     if (fs.existsSync(stylesPath)) {
@@ -73,13 +62,16 @@ export default (eleventyConfig, collections) => {
      */
 
     const { assets } = eleventyConfig.globalData.epub
-    const { url: coverUrl } = manifest.resources.find(({ rel }) => rel === 'cover-image')
-    assets.push(coverUrl)
+    const coverResource = manifest.resources.find(({ rel }) => rel === 'cover-image')
+    if (coverResource?.url) {
+      assets.push(coverResource.url)
+    }
 
     const isUrl = /https?:\/\//
 
     // NB: `asset` contains POSIX-style paths or a URL
     for (const asset of assets) {
+      if (!asset) continue
       let assetDir
       const destPath = path.posix.join(outputDir, asset)
 
@@ -111,7 +103,7 @@ export default (eleventyConfig, collections) => {
         fs.copySync(srcPath, destPath)
       } catch (err) {
         console.error(err)
-        process.exit(1)
+        throw err
       }
     }
   })

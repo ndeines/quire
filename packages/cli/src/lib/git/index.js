@@ -4,19 +4,28 @@ import { simpleGit } from 'simple-git'
  * SimpleGit configuration
  * @see https://github.com/steveukx/git-js#configuration
  */
-const options = {
-  baseDir: process.cwd(),
-  binary: 'git',
-  maxConcurrentProcesses: 6,
-  trimmed: false,
+/**
+ * Create an isolated SimpleGit instance scoped to `baseDir` so callers never
+ * mutate a shared process-wide working directory or output handler.
+ *
+ * @param  {String} [baseDir=process.cwd()]
+ * @return {SimpleGit}
+ */
+export function createGit(baseDir = process.cwd()) {
+  return simpleGit({
+    baseDir,
+    binary: 'git',
+    maxConcurrentProcesses: 6,
+    trimmed: false,
+  })
 }
 
 /**
- * Configured SimpleGit instance
+ * Configured SimpleGit instance (default fallback)
  * @see https://github.com/steveukx/git-js#api
  *
  * @type  {SimpleGit}
  */
-const git = simpleGit(options)
+const git = createGit()
 
 export default git

@@ -14,9 +14,9 @@ const validateObjectIds = function (data, filename, key = '') {
   if (!data) return
 
   if (Array.isArray(data)) {
-    const hasObjectWithId = data.length > 0 && data.some((item) => typeof item === 'object' && Object.hasOwn(item, 'id'))
+    const hasObjectWithId = data.length > 0 && data.some((item) => item !== null && typeof item === 'object' && Object.hasOwn(item, 'id'))
     if (hasObjectWithId) {
-      const hasMissingId = data.some((item) => !item?.id)
+      const hasMissingId = data.some((item) => !item || typeof item !== 'object' || !item.id)
       if (hasMissingId) {
         throw new Error(`${filename}: "${key}" contains an entry with no "id".`)
       }
@@ -26,15 +26,15 @@ const validateObjectIds = function (data, filename, key = '') {
       })
 
       if (duplicates.length) {
-        const ids = duplicates.map(({ id }) => id)
+        const ids = [...new Set(duplicates.map(({ id }) => id))]
         throw new Error(`${filename}: "${key}" contains duplicate ids: ${ids.join(', ')}.`)
       }
     }
   }
 
   if (typeof data === 'object') {
-    Object.keys(data).forEach((key) => {
-      validateObjectIds(data[key], filename, key)
+    Object.keys(data).forEach((childKey) => {
+      validateObjectIds(data[childKey], filename, childKey)
     })
   }
 }
@@ -74,7 +74,7 @@ export default function (eleventyConfig, directoryConfig) {
       validateObjectIds(value, file, key)
     } catch (err) {
       logger.error(err.message)
-      process.exit(1)
+      throw err
     }
 
     if (!key || !value) {

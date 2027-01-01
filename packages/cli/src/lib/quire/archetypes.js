@@ -143,7 +143,7 @@ function buildPublicationYaml({ author, subtitle, title }) {
     '    url: "/about/"',
     '',
     'subject:',
-    '  - type: "keywords"',
+    '  - type: "keyword"',
     '    name: "digital publication"',
     '',
     'revision_history:',
@@ -227,7 +227,7 @@ export function applyArchetype(projectPath, options = {}) {
     if (options.title || options.subtitle) {
       const pubPath = path.join(dataDir, 'publication.yaml')
       if (fs.existsSync(pubPath)) {
-        const doc = yaml.load(fs.readFileSync(pubPath, 'utf8'))
+        const doc = yaml.load(fs.readFileSync(pubPath, 'utf8')) || {}
         if (options.title) doc.title = options.title
         if (options.subtitle) doc.subtitle = options.subtitle
         fs.writeFileSync(pubPath, yaml.dump(doc, { lineWidth: -1 }))

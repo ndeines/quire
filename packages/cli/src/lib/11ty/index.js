@@ -5,7 +5,8 @@ import paths, {
   eleventyRoot,
   getEleventyRoot,
   isDecoupledProject,
-  projectRoot
+  projectRoot,
+  resolveProjectPaths
 } from './paths.js'
 
 export {
@@ -17,4 +18,5 @@ export {
   isDecoupledProject,
   paths,
   projectRoot,
+  resolveProjectPaths,
 }

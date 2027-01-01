@@ -7,15 +7,17 @@ import {
   detectGitBranch,
   writeScaffoldFile
 } from '#src/lib/quire/deploy-templates.js'
-import { getEleventyRoot, isDecoupledProject } from '#lib/11ty/paths.js'
-import { validateContentPages, validateOutlinePaths } from '#src/validators/utils.js'
+import { isDecoupledProject } from '#lib/11ty/paths.js'
+import { normalizeOutlinePath, validateOutlinePaths } from '#src/validators/utils.js'
+import { readEngineVersion } from '#lib/quire/project-info.js'
+import { resolveStaticPath, streamStaticFile } from '#lib/http/static.js'
+import { validateProject } from '#src/validators/project.js'
 import { detectPdfBrowser } from '#lib/pdf/browser-detect.js'
 import { execa } from 'execa'
 import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import http from 'node:http'
 import path from 'node:path'
-import { resolveStaticPath } from '#src/commands/server.js'
 import { slugifyName } from '#src/lib/quire/archetypes.js'
 import yaml from 'js-yaml'
 import yamlValidation from '#src/validators/validate-yaml.js'
@@ -26,30 +28,6 @@ const STUDIO_UI_PATH = path.join(__dirname, 'ui.html')
 
 const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'])
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
-
-const MIME_TYPES = {
-  '.css': 'text/css; charset=utf-8',
-  '.epub': 'application/epub+zip',
-  '.gif': 'image/gif',
-  '.htm': 'text/html; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
-  '.ico': 'image/x-icon',
-  '.jpeg': 'image/jpeg',
-  '.jpg': 'image/jpeg',
-  '.js': 'application/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.mjs': 'application/javascript; charset=utf-8',
-  '.pdf': 'application/pdf',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.ttf': 'font/ttf',
-  '.txt': 'text/plain; charset=utf-8',
-  '.wasm': 'application/wasm',
-  '.webp': 'image/webp',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.xml': 'application/xml; charset=utf-8'
-}
 
 /**
  * Safely resolve a relative Markdown file path inside `<projectRoot>/content/`.
@@ -182,30 +160,8 @@ export function scanProjectPages(projectRoot) {
  * @return {{ ok: Boolean, errors: Array<String> }}
  */
 export function runProjectValidation(projectRoot) {
-  const dataPath = path.join(projectRoot, 'content', '_data')
-  const yamlFiles = fs.existsSync(dataPath)
-    ? fs.readdirSync(dataPath)
-      .filter((file) => file.endsWith('.yaml') || file.endsWith('.yml'))
-      .map((file) => path.join(dataPath, file))
-    : []
-
-  const parsedData = {}
-  const errors = []
-
-  for (const file of yamlFiles) {
-    try {
-      const doc = yamlValidation(file, projectRoot)
-      parsedData[path.basename(file, path.extname(file))] = doc
-    } catch (error) {
-      errors.push(error.reason || error.message)
-    }
-  }
-
-  for (const err of validateContentPages(projectRoot, parsedData)) {
-    errors.push(err.reason || err.message)
-  }
-
-  return { errors, ok: errors.length === 0 }
+  const { errors, ok } = validateProject(projectRoot)
+  return { errors, ok }
 }
 
 /**
@@ -402,9 +358,7 @@ export function createStudioServer(projectRoot, options = {}) {
           res.end('Image not found')
           return
         }
-        const ext = path.extname(filePath).toLowerCase()
-        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' })
-        fs.createReadStream(filePath).pipe(res)
+        streamStaticFile(res, filePath)
         return
       }
 
@@ -426,9 +380,7 @@ export function createStudioServer(projectRoot, options = {}) {
           res.end('404 Not Found')
           return
         }
-        const ext = path.extname(filePath).toLowerCase()
-        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' })
-        fs.createReadStream(filePath).pipe(res)
+        streamStaticFile(res, filePath)
         return
       }
 
@@ -438,9 +390,7 @@ export function createStudioServer(projectRoot, options = {}) {
         if (fs.existsSync(siteRoot)) {
           const filePath = resolveStaticPath(siteRoot, pathname)
           if (filePath) {
-            const ext = path.extname(filePath).toLowerCase()
-            res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' })
-            fs.createReadStream(filePath).pipe(res)
+            streamStaticFile(res, filePath)
             return
           }
         }
@@ -449,16 +399,7 @@ export function createStudioServer(projectRoot, options = {}) {
       // 5. API: Project Status
       if (req.method === 'GET' && pathname === '/api/status') {
         const decoupled = isDecoupledProject(resolvedRoot)
-        const engineRoot = getEleventyRoot(resolvedRoot)
-        let engineVersion = 'unknown'
-        const pkgPath = path.join(engineRoot, 'package.json')
-        if (fs.existsSync(pkgPath)) {
-          try {
-            engineVersion = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || 'unknown'
-          } catch {
-            // ignore
-          }
-        }
+        const engineVersion = readEngineVersion(resolvedRoot)
         const pages = scanProjectPages(resolvedRoot)
         const countList = (filename, prop) => {
           const p = path.join(resolvedRoot, 'content', '_data', filename)
@@ -564,21 +505,55 @@ export function createStudioServer(projectRoot, options = {}) {
           }
 
           if (Array.isArray(body.contributors)) {
+            const existingById = new Map(
+              (Array.isArray(existing.contributor) ? existing.contributor : [])
+                .filter((item) => item && item.id)
+                .map((item) => [String(item.id), item])
+            )
             merged.contributor = body.contributors
               .filter((c) => c && (String(c.first_name || '').trim() || String(c.last_name || '').trim() || String(c.full_name || '').trim()))
               .map((c, idx) => {
                 const first = String(c.first_name || '').trim()
                 const last = String(c.last_name || '').trim()
-                const id = String(c.id || '').trim() || slugifyName(`${first[0] || ''}${last || first || `contrib-${idx + 1}`}`, `contrib${idx + 1}`).replace(/-/g, '')
+                const fullName = String(c.full_name || '').trim()
+                const id = String(c.id || '').trim() || slugifyName(`${first[0] || ''}${last || first || fullName || `contrib-${idx + 1}`}`, `contrib${idx + 1}`).replace(/-/g, '')
+                const prior = existingById.get(id) || {}
                 const entry = {
-                  first_name: first,
+                  ...prior,
                   id,
-                  last_name: last,
                   type: c.type === 'secondary' ? 'secondary' : 'primary'
                 }
-                if (c.title && String(c.title).trim()) entry.title = String(c.title).trim()
-                if (c.affiliation && String(c.affiliation).trim()) entry.affiliation = String(c.affiliation).trim()
-                if (c.bio && String(c.bio).trim()) entry.bio = String(c.bio).trim()
+                if (first || last || (!fullName && !prior.full_name)) {
+                  entry.first_name = first
+                  entry.last_name = last
+                }
+                if (fullName) {
+                  entry.full_name = fullName
+                }
+                if (c.title !== undefined) {
+                  if (String(c.title).trim()) entry.title = String(c.title).trim()
+                  else delete entry.title
+                }
+                if (c.affiliation !== undefined) {
+                  if (String(c.affiliation).trim()) entry.affiliation = String(c.affiliation).trim()
+                  else delete entry.affiliation
+                }
+                if (c.bio !== undefined) {
+                  if (String(c.bio).trim()) entry.bio = String(c.bio).trim()
+                  else delete entry.bio
+                }
+                if (c.role !== undefined) {
+                  if (String(c.role).trim()) entry.role = String(c.role).trim()
+                  else delete entry.role
+                }
+                if (c.url !== undefined) {
+                  if (String(c.url).trim()) entry.url = String(c.url).trim()
+                  else delete entry.url
+                }
+                if (c.image !== undefined) {
+                  if (String(c.image).trim()) entry.image = String(c.image).trim()
+                  else delete entry.image
+                }
                 return entry
               })
           } else if (body.primary_author_first !== undefined || body.primary_author_last !== undefined) {
@@ -678,6 +653,10 @@ export function createStudioServer(projectRoot, options = {}) {
         if (req.method === 'GET') {
           const discovered = scanProjectPages(resolvedRoot)
           const byPath = new Map(discovered.map((p) => [p.path, p]))
+          const resolveOutlineMeta = (rawEntry) => {
+            const norm = normalizeOutlinePath(rawEntry)
+            return byPath.get(norm) || byPath.get(`${norm}.md`) || byPath.get(`${norm}/index.md`) || null
+          }
           const hasOutlineFile = fs.existsSync(outlinePath)
           let ordered = []
 
@@ -687,10 +666,9 @@ export function createStudioServer(projectRoot, options = {}) {
             for (const item of doc.pages || []) {
               const p = typeof item === 'string' ? item : item?.path
               if (!p) continue
-              const norm = p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^content\//, '')
-              const meta = byPath.get(norm)
-              if (!meta) continue
-              seen.add(norm)
+              const meta = resolveOutlineMeta(p)
+              if (!meta || seen.has(meta.path)) continue
+              seen.add(meta.path)
               ordered.push({
                 ...meta,
                 menu: typeof item === 'object' && typeof item.menu === 'boolean' ? item.menu : meta.menu,
@@ -941,7 +919,8 @@ export function createStudioServer(projectRoot, options = {}) {
             if (fs.existsSync(outlinePath) && created.entryPath) {
               const doc = yaml.load(fs.readFileSync(outlinePath, 'utf8')) || {}
               if (Array.isArray(doc.pages)) {
-                const relUnderContent = path.relative(path.join(resolvedRoot, 'content'), created.entryPath).split(path.sep).join('/')
+                const absEntry = path.resolve(resolvedRoot, created.entryPath)
+                const relUnderContent = path.relative(path.join(resolvedRoot, 'content'), absEntry).split(path.sep).join('/')
                 const alreadyListed = doc.pages.some((p) => (typeof p === 'string' ? p : p?.path) === relUnderContent)
                 if (!alreadyListed) {
                   doc.pages.push(relUnderContent)
@@ -1034,21 +1013,27 @@ export function createStudioServer(projectRoot, options = {}) {
             return
           }
 
-          fs.writeFileSync(objectsPath, yaml.dump({ ...doc, object_list: nextList }, { lineWidth: -1, noRefs: true }), 'utf8')
-
-          // Also remove matching catalogue/<id>.md entry and prune it from outline.yaml if listed
+          // Parse outline.yaml before mutating disk so malformed YAML doesn't leave partial deletes
           const entryRel = `catalogue/${id}.md`
-          const entryFull = path.join(resolvedRoot, 'content', 'catalogue', `${id}.md`)
-          if (fs.existsSync(entryFull)) {
-            fs.removeSync(entryFull)
-          }
           const outlinePath = path.join(resolvedRoot, 'content', '_data', 'outline.yaml')
+          let nextOutlineDumped = null
           if (fs.existsSync(outlinePath)) {
             const outDoc = yaml.load(fs.readFileSync(outlinePath, 'utf8')) || {}
             if (Array.isArray(outDoc.pages)) {
               outDoc.pages = outDoc.pages.filter((p) => (typeof p === 'string' ? p : p?.path) !== entryRel)
-              fs.writeFileSync(outlinePath, yaml.dump(outDoc, { lineWidth: -1, noRefs: true }), 'utf8')
+              nextOutlineDumped = yaml.dump(outDoc, { lineWidth: -1, noRefs: true })
             }
+          }
+
+          fs.writeFileSync(objectsPath, yaml.dump({ ...doc, object_list: nextList }, { lineWidth: -1, noRefs: true }), 'utf8')
+
+          // Also remove matching catalogue/<id>.md entry and prune it from outline.yaml if listed
+          const entryFull = path.join(resolvedRoot, 'content', 'catalogue', `${id}.md`)
+          if (fs.existsSync(entryFull)) {
+            fs.removeSync(entryFull)
+          }
+          if (nextOutlineDumped !== null) {
+            fs.writeFileSync(outlinePath, nextOutlineDumped, 'utf8')
           }
 
           sendJson(res, 200, { deletedId: id, ok: true })
@@ -1080,18 +1065,31 @@ export function createStudioServer(projectRoot, options = {}) {
           const lookupId = req.method === 'PUT' ? String(body.originalId || id) : id
           const idx = entries.findIndex((e) => String(e.id) === lookupId)
 
+          let savedEntry
           if (req.method === 'POST') {
             if (idx !== -1) {
               sendJson(res, 400, { error: `Reference "${id}" already exists.` })
               return
             }
-            entries.push({ full, id })
+            savedEntry = { full, id }
+            if (body.short && String(body.short).trim()) savedEntry.short = String(body.short).trim()
+            if (body.sort_as && String(body.sort_as).trim()) savedEntry.sort_as = String(body.sort_as).trim()
+            entries.push(savedEntry)
           } else {
             if (idx === -1) {
               sendJson(res, 404, { error: `Reference "${lookupId}" was not found.` })
               return
             }
-            entries[idx] = { full, id }
+            savedEntry = { ...entries[idx], full, id }
+            if (body.short !== undefined) {
+              if (String(body.short).trim()) savedEntry.short = String(body.short).trim()
+              else delete savedEntry.short
+            }
+            if (body.sort_as !== undefined) {
+              if (String(body.sort_as).trim()) savedEntry.sort_as = String(body.sort_as).trim()
+              else delete savedEntry.sort_as
+            }
+            entries[idx] = savedEntry
           }
 
           const dumped = yaml.dump({ entries }, { lineWidth: -1, noRefs: true })
@@ -1104,7 +1102,7 @@ export function createStudioServer(projectRoot, options = {}) {
 
           fs.ensureDirSync(path.dirname(refsPath))
           fs.writeFileSync(refsPath, dumped, 'utf8')
-          sendJson(res, req.method === 'POST' ? 201 : 200, { entry: { full, id }, ok: true })
+          sendJson(res, req.method === 'POST' ? 201 : 200, { entry: savedEntry, ok: true })
           return
         }
 
@@ -1238,7 +1236,11 @@ export function createStudioServer(projectRoot, options = {}) {
 
       sendJson(res, 404, { error: 'Not found' })
     } catch (error) {
-      sendJson(res, 500, { error: error.message || 'Internal Studio error' })
+      if (!res.headersSent) {
+        sendJson(res, 500, { error: error.message || 'Internal Studio error' })
+      } else {
+        res.end()
+      }
     }
   })
 }

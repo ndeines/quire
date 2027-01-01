@@ -6,29 +6,24 @@
   "required": [
     "url",
     "title",
-    "subtitle",
     "description",
     "pub_date",
     "language",
     "pub_type",
-    "identifier",
     "publisher",
     "contributor",
     "copyright",
-    "license",
-    "resource_link",
-    "subject",
-    "revision_history",
-    "promo_image"
+    "license"
   ],
 
   "properties": {
-    "url": { "type": "string" },
+    "url": { "type": "string", "format": "uri" },
     "title": { "type": "string" },
-    "subtitle": { "type": "string" },
+    "subtitle": { "type": ["string", "null"] },
 
     "reading_line": { "type": ["string", "null"] },
     "short_title": { "type": ["string", "null"] },
+    "series_issue_number": { "type": ["string", "number", "null"] },
 
     "description": {
       "type": "object",
@@ -39,18 +34,20 @@
       }
     },
 
-    "pub_date": { 
-        "oneOf": [
-            { "type": "string" },
-            { "type": "object" }
-  ] },
+    "pub_date": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "object" }
+      ]
+    },
     "language": { "type": "string" },
     "pub_type": { "type": "string" },
 
     "identifier": {
       "type": "object",
       "properties": {
-        "isbn": { "type": ["string", "null"] }
+        "isbn": { "type": ["string", "null"] },
+        "issn": { "type": ["string", "null"] }
       }
     },
 
@@ -87,7 +84,7 @@
 
     "repository_url": { "type": ["string", "null"] },
 
-    "promo_image": { "type": "string" }
+    "promo_image": { "type": ["string", "null"] }
   },
 
   "definitions": {
@@ -104,12 +101,18 @@
 
     "contributor": {
       "type": "object",
-      "required": ["id", "type", "first_name", "last_name"],
+      "required": ["id", "type"],
+      "anyOf": [
+        { "required": ["full_name"] },
+        { "required": ["first_name", "last_name"] }
+      ],
       "properties": {
         "id": { "type": "string" },
         "type": { "type": "string" },
-        "first_name": { "type": "string" },
-        "last_name": { "type": "string" },
+        "first_name": { "type": ["string", "null"] },
+        "last_name": { "type": ["string", "null"] },
+        "full_name": { "type": ["string", "null"] },
+        "role": { "type": ["string", "null"] },
         "title": { "type": ["string", "null"] },
         "affiliation": { "type": ["string", "null"] },
         "bio": { "type": ["string", "null"] },
@@ -120,12 +123,14 @@
 
     "license": {
       "type": "object",
-      "required": ["name", "abbreviation", "url", "scope"],
+      "required": ["name"],
       "properties": {
         "name": { "type": "string" },
-        "abbreviation": { "type": "string" },
-        "url": { "type": "string" },
-        "scope": { "type": "string" }
+        "abbreviation": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"] },
+        "scope": { "type": ["string", "null"] },
+        "online_text": { "type": ["string", "null"] },
+        "pdf_ebook_text": { "type": ["string", "null"] }
       }
     },
 
@@ -154,7 +159,13 @@
     "revision": {
       "type": "object",
       "properties": {
-        "date": { "type": ["string", "null"] },
+        "date": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "object" },
+            { "type": "null" }
+          ]
+        },
         "summary": { "type": ["string", "null"] }
       }
     }
