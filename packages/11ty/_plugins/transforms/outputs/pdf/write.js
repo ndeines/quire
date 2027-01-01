@@ -87,7 +87,7 @@ export default function (eleventyConfig) {
       const custom = sass.compile(path.resolve(stylesDir, 'custom.css'), sassOptions)
       const theme = eleventyConfig.globalData?.theme
       const fontImport = getThemeFontImport(theme)
-      const themeCss = buildThemeCss(theme, { includeFontImport: false })
+      const themeCss = buildThemeCss(theme, { forPrint: true, includeFontImport: false })
       const fontHeader = fontImport ? `${fontImport}\n` : ''
       const themeFooter = themeCss ? `\n/* Quire theme.yaml overrides */\n${themeCss}\n` : ''
       writeArtifact('pdf.css', fontHeader + fonts.css + application.css + custom.css + themeFooter)

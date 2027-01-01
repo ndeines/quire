@@ -28,7 +28,25 @@
         "heading_font": { "type": ["string", "null"] },
         "base_font_size": { "type": ["string", "null"] },
         "line_height": { "type": ["string", "number", "null"] },
-        "google_fonts_url": { "type": ["string", "null"] }
+        "google_fonts_url": { "type": ["string", "null"] },
+        "local_fonts": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["family", "src"],
+            "properties": {
+              "family": { "type": "string", "minLength": 1 },
+              "src": { "type": "string", "minLength": 1 },
+              "weight": { "type": ["string", "number", "null"] },
+              "style": {
+                "type": ["string", "null"],
+                "enum": ["normal", "italic", "oblique", null]
+              },
+              "display": { "type": ["string", "null"] }
+            }
+          }
+        }
       }
     },
     "layout": {
@@ -52,7 +70,10 @@
         "top_margin": { "type": ["string", "null"] },
         "bottom_margin": { "type": ["string", "null"] },
         "inner_margin": { "type": ["string", "null"] },
-        "outer_margin": { "type": ["string", "null"] }
+        "outer_margin": { "type": ["string", "null"] },
+        "base_font_size": { "type": ["string", "null"] },
+        "text_color": { "type": ["string", "null"] },
+        "accent_color": { "type": ["string", "null"] }
       }
     }
   }

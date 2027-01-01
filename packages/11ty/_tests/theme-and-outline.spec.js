@@ -1,11 +1,50 @@
 import test from 'ava'
-import themeStylesFactory, { buildThemeCss, getThemeFontImport } from '../_includes/components/theme-styles.js'
+import themeStylesFactory, {
+  buildLocalFontFaces,
+  buildThemeCss,
+  getThemeFontImport
+} from '../_includes/components/theme-styles.js'
 import {
   buildOutlineIndex,
   normalizeOutlinePath,
   resolveOutlineFlag,
   resolveOutlineOrder
 } from '../_plugins/outline/index.js'
+
+test('buildLocalFontFaces emits web and print-relative @font-face rules and rejects unsafe paths', (t) => {
+  const fonts = [
+    { family: 'Foundry Serif', src: 'fonts/foundry-regular.woff2', style: 'normal', weight: 400 },
+    { family: 'Bad Font', src: '../secret.woff2' },
+    { family: 'Remote Blocked', src: 'https://evil.example/a.woff2' }
+  ]
+
+  const webFaces = buildLocalFontFaces(fonts, { forPrint: false })
+  t.is(webFaces.length, 1)
+  t.true(webFaces[0].includes('font-family: "Foundry Serif";'))
+  t.true(webFaces[0].includes('url("/_assets/fonts/foundry-regular.woff2") format("woff2")'))
+
+  const printFaces = buildLocalFontFaces(fonts, { forPrint: true })
+  t.is(printFaces.length, 1)
+  t.true(printFaces[0].includes('url("_assets/fonts/foundry-regular.woff2") format("woff2")'))
+})
+
+test('buildThemeCss cascades local_fonts, accent/text colors, and base_font_size into @media print', (t) => {
+  const css = buildThemeCss({
+    colors: { accent: '#8c2d19', text: '#24211d' },
+    print: { base_font_size: '9pt', height: '9in', width: '6in' },
+    typography: {
+      body_font: '"Foundry Serif", serif',
+      heading_font: '"Foundry Sans", sans-serif',
+      local_fonts: [{ family: 'Foundry Serif', src: 'foundry-regular.woff2', weight: 400 }]
+    }
+  }, { forPrint: true })
+
+  t.true(css.includes('@font-face { font-family: "Foundry Serif"; src: url("_assets/fonts/foundry-regular.woff2") format("woff2");'))
+  t.true(css.includes('html { font-size: 9pt; }'))
+  t.true(css.includes('color: #24211d;'))
+  t.true(css.includes('color: #8c2d19;'))
+  t.true(css.includes('font-family: "Foundry Sans", sans-serif;'))
+})
 
 test('getThemeFontImport returns @import rule only for safe HTTPS URLs', (t) => {
   t.is(getThemeFontImport(undefined), '')

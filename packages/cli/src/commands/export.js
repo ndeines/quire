@@ -197,6 +197,16 @@ export default class ExportCommand extends Command {
       summaryLines.push(`${icon} ${chalk.bold(item.label)}: ${item.detail}`)
     }
 
+    if (!requestedFormats.includes('pdf')) {
+      const pdfFile = path.join(projectRoot, paths.output, '_assets', 'downloads', 'publication.pdf')
+      if (!fs.existsSync(pdfFile)) {
+        summaryLines.push('')
+        summaryLines.push(
+          chalk.dim('Note: PDF was skipped. Run "quire pdf" later (or remove the PDF link in publication.yaml) to avoid a dead PDF download link.')
+        )
+      }
+    }
+
     console.info(boxen(summaryLines.join('\n'), {
       borderColor: hasFailure ? 'yellow' : 'green',
       borderStyle: 'round',
