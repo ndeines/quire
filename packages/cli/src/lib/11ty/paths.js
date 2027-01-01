@@ -1,35 +1,13 @@
-import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import path from 'node:path'
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
 
 /**
  * Eleventy configuration paths
  * @see https://www.11ty.dev/docs/config/#configuration-options
- *
- * Resolve the absolute path to the Eleventy configuration module,
- * `eleventyRoot` is _relative_ to `main.js`, the CLI entry point.
- * Both `input` and `output` are _relative_ to the `config` module.
- *
- * @todo
- * - refactor the paths module as a concern of the `lib/quire` module
- * - refactor resolving an absolute path to the correct eleventy version root;
- *   this needs to use the correct `quire-11ty` version for the project
- *   and correctly resolve the path to the target of the 'latest' symlink
  */
-const cliRoot = path.resolve(__dirname, path.join('..', '..'))
 const eleventyConfig = '.eleventy.js'
-const version = 'latest'
 
 export const projectRoot = process.cwd()
-
-/**
- * Absolute path to the latest installed version of `quire-11ty`
- * @todo use version read from the project `.quire-version` file
- */
-const libQuirePath = path.resolve(__dirname, path.join(cliRoot, 'lib', 'quire', 'versions', version))
 
 /**
  * Absolute path to the current version of `quire-11ty`
@@ -67,36 +45,56 @@ const libQuirePath = path.resolve(__dirname, path.join(cliRoot, 'lib', 'quire', 
  *  Should the `11ty` directory be a dot directory to hide the complexity from
  *  users or should it be visible to be more explicit when project is ejected?
  */
-const getEleventyRoot = () => {
-  // try {
-  //   return fs.readdirSync(projectRoot).includes(eleventyConfig)
-  //     ? projectRoot
-  //     : fs.realpathSync(libQuirePath)
-  // } catch (error) {
-  //   throw new Error(`[CLI:11ty] Unable to read project directory for eleventy config ${error}`)
-  // }
-  return projectRoot
+export const ENGINE_DIR_NAME = '.quire-engine'
+
+/**
+ * Resolve the Eleventy engine root for a Quire project.
+ * Prefers the decoupled `.quire-engine/` directory when present, and falls back
+ * to the project root for legacy or `--eject`ed Quire projects.
+ *
+ * @param  {String} [root=projectRoot]
+ * @return {String}
+ */
+export const getEleventyRoot = (root = projectRoot) => {
+  const decoupledDir = path.join(root, ENGINE_DIR_NAME)
+  if (fs.existsSync(path.join(decoupledDir, eleventyConfig))) {
+    return decoupledDir
+  }
+  return root
 }
 
-export const eleventyRoot = getEleventyRoot()
+/**
+ * Check whether a Quire project uses the decoupled `.quire-engine/` architecture
+ *
+ * @param  {String} [root=projectRoot]
+ * @return {Boolean}
+ */
+export const isDecoupledProject = (root = projectRoot) => {
+  return fs.existsSync(path.join(root, ENGINE_DIR_NAME, eleventyConfig))
+}
+
+export const eleventyRoot = getEleventyRoot(projectRoot)
 
 const inputDir = path.join(projectRoot, 'content')
+const hasLocalComputedData = fs.existsSync(path.join(inputDir, '_computed'))
 
 export default {
   /**
-   * An abolsute path to eleventy config module
+   * An absolute path to eleventy config module
    */
   config: path.join(eleventyRoot, '.eleventy.js'),
   /**
-   * Paths _relative to_ the eleventy config module
+   * Paths _relative to_ projectRoot (cwd when running Eleventy)
    */
-  input: path.relative(eleventyRoot, inputDir),
-  output: path.relative(eleventyRoot, path.join(projectRoot, '_site')),
-  epub: path.relative(eleventyRoot, path.join(projectRoot, '_epub')),
+  input: 'content',
+  output: '_site',
+  epub: '_epub',
   /**
    * Paths _relative to_ the `input` directory
    */
-  data: '_computed',
+  data: hasLocalComputedData
+    ? '_computed'
+    : path.relative(inputDir, path.join(eleventyRoot, 'content', '_computed')),
   includes: path.relative(inputDir, path.join(eleventyRoot, '_includes')),
   layouts: path.relative(inputDir, path.join(eleventyRoot, '_layouts')),
   public: './public',

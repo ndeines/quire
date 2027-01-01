@@ -2,13 +2,15 @@ import {
   checkForDuplicateIds,
   formatYamlParseError,
   getSchemaForDocument,
-  validateImagePaths
+  validateImagePaths,
+  validateOutlinePaths
 } from './utils.js'
 import Ajv from 'ajv'
 import YamlParseError from '../errors/validation/yaml-parse-error.js'
 import YamlValidationError from '../errors/validation/yaml-validation-error.js'
 import addFormats from 'ajv-formats'
 import fs from 'node:fs'
+import path from 'node:path'
 import yaml from 'js-yaml'
 
 export default function yamlValidation(file, rootDir) {
@@ -41,6 +43,9 @@ export default function yamlValidation(file, rootDir) {
   }
 
   validateImagePaths(doc, file, rootDir)
+  if (path.basename(file, path.extname(file)) === 'outline') {
+    validateOutlinePaths(doc, file, rootDir)
+  }
   checkForDuplicateIds(doc, file)
 
   return doc

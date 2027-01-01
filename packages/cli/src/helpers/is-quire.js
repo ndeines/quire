@@ -8,6 +8,7 @@ const QUIRE_DOT_FILES = Object.freeze([
   '.eleventy.js',
   '.quire',
   '.quire-11ty',
+  '.quire-engine',
   '.quire-version',
   'eleventy.config.js',
 ])

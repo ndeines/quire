@@ -11,6 +11,7 @@ export default function (eleventyConfig) {
   const jsonld = eleventyConfig.getFilter('jsonld')
   const opengraph = eleventyConfig.getFilter('opengraph')
   const removeHTML = eleventyConfig.getFilter('removeHTML')
+  const themeStyles = eleventyConfig.getFilter('themeStyles')
   const twitterCard = eleventyConfig.getFilter('twitterCard')
   const pagefind = eleventyConfig.getFilter('pagefind')
 
@@ -76,6 +77,8 @@ export default function (eleventyConfig) {
         <script type="application/ld+json">${jsonld({ canonicalURL, page })}</script>
 
         <link rel="icon" href="/_assets/images/icons/favicon.ico" />
+
+        ${themeStyles ? themeStyles() : ''}
 
         ${analytics()}
       </head>

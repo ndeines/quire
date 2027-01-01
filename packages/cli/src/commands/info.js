@@ -1,3 +1,4 @@
+import { getEleventyRoot, isDecoupledProject } from '#lib/11ty/paths.js'
 import Command from '#src/Command.js'
 import { execaCommand } from 'execa'
 import fs from 'node:fs'
@@ -56,7 +57,11 @@ export default class InfoCommand extends Command {
       fs.writeFileSync(versionFileName, JSON.stringify(versionInfo))
     }
 
-    const { name: projectDirectory } = path.parse(process.cwd())
+    const cwd = process.cwd()
+    const engineRoot = getEleventyRoot(cwd)
+    const enginePkgPath = path.join(engineRoot, 'package.json')
+    const decoupled = isDecoupledProject(cwd)
+    const { name: projectDirectory } = path.parse(cwd)
 
     const versions = [
       {
@@ -69,9 +74,16 @@ export default class InfoCommand extends Command {
           {
             name: 'quire-11ty',
             get: () => {
-              const { version } = JSON.parse(fs.readFileSync('./package.json', 'utf8'))
-              return version
+              if (fs.existsSync(enginePkgPath)) {
+                const { version } = JSON.parse(fs.readFileSync(enginePkgPath, 'utf8'))
+                return version
+              }
+              return versionInfo['quire-11ty'] || 'unknown'
             },
+          },
+          {
+            name: 'engine',
+            get: () => decoupled ? 'decoupled (.quire-engine)' : 'ejected (project root)',
           },
           {
             name: 'starter',
@@ -124,7 +136,7 @@ export default class InfoCommand extends Command {
      * Gently surface Node version compatibility warnings if the project pins a Node range
      */
     try {
-      const pkg = JSON.parse(fs.readFileSync('./package.json', 'utf8'))
+      const pkg = JSON.parse(fs.readFileSync(enginePkgPath, 'utf8'))
       const requiredNode = pkg?.engines?.node
       if (requiredNode && !semver.satisfies(process.version, requiredNode)) {
         console.warn(

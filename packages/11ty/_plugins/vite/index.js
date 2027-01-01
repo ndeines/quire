@@ -1,5 +1,7 @@
 import EleventyVitePlugin from '@11ty/eleventy-plugin-vite'
 import copy from 'rollup-plugin-copy'
+import { fileURLToPath } from 'node:url'
+import fs from 'node:fs'
 import path from 'node:path'
 
 /**
@@ -15,11 +17,37 @@ import path from 'node:path'
 export default function (eleventyConfig, { directoryConfig, publication }) {
   const { pathname } = publication
   const { inputDir, outputDir, publicDir } = directoryConfig
+  const engineDir = directoryConfig.engineDir || fileURLToPath(new URL('../../', import.meta.url))
+  const enginePkgPath = path.join(engineDir, 'package.json')
+  const engineNodeModules = path.join(engineDir, 'node_modules')
+  const isDecoupledEngine = path.resolve(engineDir) !== path.resolve(process.cwd()) && fs.existsSync(engineNodeModules)
+
+  const vitePlugins = []
+  if (isDecoupledEngine) {
+    vitePlugins.push({
+      name: 'quire-engine-node-modules',
+      async resolveId (source, importer, options) {
+        if (
+          !source ||
+          source.startsWith('.') ||
+          source.startsWith('/') ||
+          source.startsWith('\0') ||
+          /^https?:\/\//i.test(source)
+        ) {
+          return null
+        }
+        const defaultResolved = await this.resolve(source, importer, { ...options, skipSelf: true })
+        if (defaultResolved) return defaultResolved
+        return this.resolve(source, enginePkgPath, { ...options, skipSelf: true })
+      }
+    })
+  }
 
   eleventyConfig.addPlugin(EleventyVitePlugin, {
     tempFolderName: '.11ty-vite',
     viteOptions: {
-      publicDir,
+      publicDir: publicDir ? path.resolve(publicDir) : false,
+      plugins: vitePlugins,
       /**
        * @see https://vitejs.dev/config/#build-options
        */
@@ -54,6 +82,7 @@ export default function (eleventyConfig, { directoryConfig, publication }) {
           },
           plugins: [
             copy({
+              hook: 'writeBundle',
               targets: [
                 {
                   src: 'public/*',
@@ -86,6 +115,7 @@ export default function (eleventyConfig, { directoryConfig, publication }) {
         preprocessorOptions: {
           scss: {
             api: 'modern-compiler',
+            loadPaths: [path.resolve('node_modules'), engineNodeModules],
             quietDeps: true,
             silenceDeprecations: [
               'color-functions',
@@ -105,6 +135,9 @@ export default function (eleventyConfig, { directoryConfig, publication }) {
        * @see https://vitejs.dev/config/#server-host
        */
       server: {
+        fs: {
+          allow: [process.cwd(), engineDir]
+        },
         hmr: {
           overlay: false
         },

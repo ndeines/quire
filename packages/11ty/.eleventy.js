@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import path from 'node:path'
 
@@ -39,6 +40,7 @@ import globalDataPlugin from '#plugins/globalData/index.js'
 import i18nPlugin from '#plugins/i18n/index.js'
 import lintersPlugin from '#plugins/linters/index.js'
 import markdownPlugin from '#plugins/markdown/index.js'
+import outlinePlugin from '#plugins/outline/index.js'
 import searchPlugin from '#plugins/search/index.js'
 import shortcodesPlugin from '#plugins/shortcodes/index.js'
 import sitemapPlugin from '#plugins/sitemap/index.js'
@@ -49,6 +51,10 @@ import vitePlugin from '#plugins/vite/index.js'
  * Application modules
  */
 import chalkFactory from '#lib/chalk/index.js'
+
+const engineDir = path.dirname(fileURLToPath(import.meta.url))
+const engineRelative = path.relative(process.cwd(), engineDir) || '.'
+const engineRelativePosix = engineRelative.split(path.sep).join('/')
 
 // Read package.json manually for now, see: https://github.com/11ty/eleventy/issues/3128
 // When issue merged, use: import packageJSON from './package.json' with { type: 'json' };
@@ -205,12 +211,13 @@ export default async function (eleventyConfig) {
    * so that data can be provided to the config or another plugin.
    */
   dataExtensionsPlugin(eleventyConfig)
-  const globalData = globalDataPlugin(eleventyConfig, { inputDir, outputDir, publicDir })
+  const globalData = globalDataPlugin(eleventyConfig, { engineDir, inputDir, outputDir, publicDir })
   const collections = collectionsPlugin(eleventyConfig)
   vitePlugin(eleventyConfig, globalData)
 
   eleventyConfig.addPlugin(i18nPlugin)
   eleventyConfig.addPlugin(figuresPlugin, { debugLog })
+  eleventyConfig.addPlugin(outlinePlugin)
 
   /**
    * Load plugin for custom configuration of the markdown library
@@ -252,9 +259,12 @@ export default async function (eleventyConfig) {
    * @property {Object} transformData - Additional global data for WebC transform
    * @property {Boolean} useTransform - Use WebC transform to process all HTML output
    */
+  const webcComponentsGlob = engineRelativePosix === '.'
+    ? '_includes/components/**/*.webc'
+    : `${engineRelativePosix}/_includes/components/**/*.webc`
   eleventyConfig.addPlugin(pluginWebc, {
     components: [
-      '_includes/components/**/*.webc',
+      webcComponentsGlob,
       'npm:@11ty/eleventy-img/*.webc'
     ],
     transformData: {},
@@ -290,7 +300,10 @@ export default async function (eleventyConfig) {
    */
   if (process.env.ELEVENTY_ENV === 'production') eleventyConfig.addPassthroughCopy(publicDir)
   eleventyConfig.addPassthroughCopy(`${inputDir}/_assets`)
-  eleventyConfig.addPassthroughCopy({ '_includes/web-components': '_assets/javascript' })
+  const webComponentsDir = engineRelative === '.'
+    ? '_includes/web-components'
+    : path.join(engineRelative, '_includes', 'web-components')
+  eleventyConfig.addPassthroughCopy({ [webComponentsDir]: '_assets/javascript' })
 
   /**
    * Watch the following additional files for changes and rerun server
@@ -309,6 +322,11 @@ export default async function (eleventyConfig) {
   eleventyConfig.watchIgnores.add('_epub')
   eleventyConfig.watchIgnores.add('_pdf')
   eleventyConfig.watchIgnores.add('_temp')
+  eleventyConfig.watchIgnores.add('.quire-engine')
+
+  if (engineRelative !== '.') {
+    eleventyConfig.setWatchJavaScriptDependencies(false)
+  }
 
   /**
    * Suffix for template and directory specific data files

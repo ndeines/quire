@@ -172,73 +172,172 @@ async function initStarter (starter, projectPath, options = {}) {
   return quireVersion
 }
 
+export const ENGINE_DIR_NAME = '.quire-engine'
+
+export const LEGACY_ENGINE_ENTRIES = [
+  '_includes',
+  '_layouts',
+  '_lib',
+  '_plugins',
+  '_tests',
+  '.eleventy.js',
+  '.eleventyignore',
+  '.node-version',
+  'eslint.config.js',
+  'lighthouserc.json',
+  'package.json',
+  'package-lock.json',
+  'node_modules',
+]
+
+const IGNORED_ENGINE_DIRS = new Set(['node_modules', '_site', '_epub', 'public', '.11ty-vite', '.temp'])
+
 /**
- * Install `quire-11ty` directly into a quire project
+ * Ensure project `.gitignore` excludes engine dependencies and build artifacts.
+ * Uses only standard `fs` methods for compatibility with `memfs` test doubles.
  *
- * @TODO refactor this to use the install method with pre and post-install hooks
- * or steps to prepare the working directory and cleanup on error and completion
- *
- * @param  {String}  projectPath  Absolute system path to the project root
- * @param  {Object}  options  options passed from `quire new` command
- * @return  {Promise}
+ * @param  {String} projectPath
  */
-async function installInProject(projectPath, quireVersion, options = {}) {
+function ensureGitignoreEntries(projectPath) {
+  const gitignorePath = path.join(projectPath, '.gitignore')
+  const requiredEntries = [
+    `${ENGINE_DIR_NAME}/node_modules/`,
+    '.11ty-vite/',
+    'public/',
+    '.temp/',
+  ]
+
+  let existing = ''
+  if (fs.existsSync(gitignorePath)) {
+    existing = fs.readFileSync(gitignorePath, 'utf8')
+  }
+
+  const lines = new Set(existing.split(/\r?\n/).map((line) => line.trim()))
+  const missing = requiredEntries.filter((entry) => !lines.has(entry))
+
+  if (missing.length > 0) {
+    const prefix = existing && !existing.endsWith('\n') ? '\n' : ''
+    const header = existing ? '\n# Quire engine dependencies & build cache\n' : '# Quire engine dependencies & build cache\n'
+    fs.writeFileSync(gitignorePath, `${existing}${prefix}${header}${missing.join('\n')}\n`, 'utf8')
+  }
+}
+
+/**
+ * Copy required engine client-side assets (`content/_assets/javascript/`) into the project's
+ * `content/_assets/` folder so Vite/Eleventy can serve them, optionally preserving `custom.js`.
+ *
+ * @param  {String} engineSourceDir
+ * @param  {String} projectPath
+ * @param  {Object} [options]
+ * @param  {Boolean} [options.preserveCustomJs=false]
+ */
+function syncEngineAssets(engineSourceDir, projectPath, { preserveCustomJs = false } = {}) {
+  const srcAssets = path.join(engineSourceDir, 'content', '_assets')
+  if (!fs.existsSync(srcAssets)) return
+
+  const destAssets = path.join(projectPath, 'content', '_assets')
+  const customJsPath = path.join(destAssets, 'javascript', 'custom.js')
+  const savedCustomJs = preserveCustomJs && fs.existsSync(customJsPath)
+    ? fs.readFileSync(customJsPath, 'utf8')
+    : null
+
+  fs.mkdirSync(destAssets, { recursive: true })
+  fs.cpSync(srcAssets, destAssets, { recursive: true })
+
+  if (savedCustomJs !== null) {
+    fs.writeFileSync(customJsPath, savedCustomJs, 'utf8')
+  }
+}
+
+/**
+ * Stage a `@thegetty/quire-11ty` package (from local `--quire-path` or npm tarball) into `targetDir`.
+ *
+ * @param  {String} targetDir
+ * @param  {String} quireVersion
+ * @param  {Object} [options]
+ */
+async function stageQuireEngine(targetDir, quireVersion, options = {}) {
   const { quirePath } = options
   const quire11tyPackage = `${PACKAGE_NAME}@${quireVersion}`
 
+  fs.mkdirSync(targetDir, { recursive: true })
+
+  if (quirePath && fs.existsSync(quirePath)) {
+    fs.cpSync(quirePath, targetDir, {
+      recursive: true,
+      filter: (src) => !IGNORED_ENGINE_DIRS.has(path.basename(src))
+    })
+  } else {
+    await execaCommand(`npm pack ${ options.debug ? '--loglevel verbose' : '--quiet' } --pack-destination ${targetDir} ${quire11tyPackage}`)
+
+    // Extract only the package dir from the tarball and strip it from the extracted path
+    const tarballPath = path.join(targetDir, `thegetty-quire-11ty-${quireVersion}.tgz`)
+    await execaCommand(`tar -xzf ${tarballPath} -C ${targetDir} --strip-components=1 package/`)
+
+    fs.rmSync(tarballPath)
+  }
+}
+
+/**
+ * Install `quire-11ty` into a quire project.
+ * By default, installs engine files cleanly into `.quire-engine/` so the project root
+ * stays focused on `content/` and `README.md`. Pass `{ eject: true }` for the legacy
+ * root-ejected layout.
+ *
+ * @param  {String}  projectPath  Absolute system path to the project root
+ * @param  {String}  quireVersion Semantic version of `@thegetty/quire-11ty`
+ * @param  {Object}  options      options passed from `quire new` command
+ * @return  {Promise}
+ */
+async function installInProject(projectPath, quireVersion, options = {}) {
+  const { eject = false } = options
+  const quire11tyPackage = `${PACKAGE_NAME}@${quireVersion}`
+  const engineTargetDir = eject ? projectPath : path.join(projectPath, ENGINE_DIR_NAME)
+
   if (options.debug) {
-    console.debug(`[CLI:quire] installing ${quire11tyPackage} into ${path.resolve(projectPath)}`)
+    console.debug(
+      `[CLI:quire] installing ${quire11tyPackage} into ${path.resolve(engineTargetDir)} (${eject ? 'ejected' : 'decoupled'})`
+    )
   }
 
   const themeSpinner = !options.debug
-    ? ora(`Installing Quire theme (${quire11tyPackage})...`).start()
+    ? ora(`Installing Quire engine (${quire11tyPackage})...`).start()
     : null
 
   /**
-   * Delete the starter project package configuration so that it can be replaced
-   * with the `@thegetty/quire-11ty` configuration
-   * @TODO If a user runs quire eject at a later date we may want to merge their
-   * package.json with the `quire-11ty` dev dependencies, scripts, etc
+   * Remove the temporary starter `package.json` created by `initStarter`
    */
   await git
     .cwd(projectPath)
     .rm(['package.json'])
     .catch((error) => console.error('[CLI:error] ', error))
+  fs.rmSync(path.join(projectPath, 'package.json'), { force: true })
 
   const temp11tyDirectory = '.temp'
   const tempDir = path.join(projectPath, temp11tyDirectory)
-  fs.mkdirSync(tempDir)
 
-  const ignoredDirs = new Set(['node_modules', '_site', '_epub', 'public', '.11ty-vite'])
-
-  // Copy if passed a path and it exists, otherwise attempt to download the tarball for this pathspec
   try {
-    if (quirePath && fs.existsSync(quirePath)) {
-      fs.cpSync(quirePath, tempDir, {
-        recursive: true,
-        filter: (src) => !ignoredDirs.has(path.basename(src))
-      })
+    await stageQuireEngine(tempDir, quireVersion, options)
+
+    if (eject) {
+      // Legacy root-ejected installation: copy everything directly into projectPath
+      fs.cpSync(tempDir, projectPath, { recursive: true })
     } else {
-      await execaCommand(`npm pack ${ options.debug ? '--loglevel verbose' : '--quiet' } --pack-destination ${tempDir} ${quire11tyPackage}`)
-
-      // Extract only the package dir from the tar bar and strip it from the extracted path
-      const tarballPath = path.join(tempDir, `thegetty-quire-11ty-${quireVersion}.tgz`)
-      await execaCommand(`tar -xzf ${tarballPath} -C ${tempDir} --strip-components=1 package/`)
-
-      fs.rmSync(tarballPath)
+      // Clean decoupled installation: keep engine files in `.quire-engine/` and copy only JS assets to `content/_assets/`
+      fs.mkdirSync(engineTargetDir, { recursive: true })
+      fs.cpSync(tempDir, engineTargetDir, { recursive: true })
+      syncEngineAssets(tempDir, projectPath)
+      ensureGitignoreEntries(projectPath)
     }
-
-    // Copy `.temp` to projectPath
-    fs.cpSync(tempDir, projectPath, { recursive: true })
-    themeSpinner?.succeed(`Installed Quire theme (${quire11tyPackage})`)
+    themeSpinner?.succeed(`Installed Quire engine (${quire11tyPackage})`)
   } catch (error) {
-    themeSpinner?.fail('Failed to install Quire theme.')
+    themeSpinner?.fail('Failed to install Quire engine.')
     fs.rmSync(tempDir, { force: true, recursive: true })
     throw error
   }
 
   if (options.debug) {
-    console.debug('[CLI:quire] installing dev dependencies into quire project')
+    console.debug('[CLI:quire] installing dev dependencies into quire engine')
   }
 
   const depsSpinner = !options.debug
@@ -251,7 +350,7 @@ async function installInProject(projectPath, quireVersion, options = {}) {
    * the final `_site` package when running `quire build`
    */
   try {
-    await execaCommand('npm install --save-dev', { cwd: projectPath })
+    await execaCommand('npm install --save-dev', { cwd: engineTargetDir })
     depsSpinner?.succeed('Installed project dependencies')
   } catch (error) {
     depsSpinner?.fail('Failed to install project dependencies.')
@@ -262,20 +361,34 @@ async function installInProject(projectPath, quireVersion, options = {}) {
     throw new Error(`Could not install project dependencies: ${error.shortMessage || error.message}`)
   }
 
-  const eleventyFilesToCommit = fs
+  const stagedEntries = fs
     .readdirSync(tempDir)
-    .filter((filePath) => !ignoredDirs.has(filePath))
+    .filter((filePath) => !IGNORED_ENGINE_DIRS.has(filePath))
 
-  eleventyFilesToCommit.push('package-lock.json')
+  let filesToCommit
+  if (eject) {
+    filesToCommit = [...stagedEntries, 'package-lock.json']
+  } else {
+    filesToCommit = stagedEntries.map((entry) => path.join(ENGINE_DIR_NAME, entry))
+    if (fs.existsSync(path.join(engineTargetDir, 'package-lock.json'))) {
+      filesToCommit.push(path.join(ENGINE_DIR_NAME, 'package-lock.json'))
+    }
+    if (fs.existsSync(path.join(projectPath, '.gitignore'))) {
+      filesToCommit.push('.gitignore')
+    }
+    if (fs.existsSync(path.join(projectPath, 'content', '_assets'))) {
+      filesToCommit.push(path.join('content', '_assets'))
+    }
+  }
 
   /**
    * Create an additional commit of new `@thegetty/quire-11ty` files in repository
    * @todo use a localized string for the commit message
    */
-  await git.add(eleventyFilesToCommit).commit('Adds `@thegetty/quire-11ty` files')
+  await git.add(filesToCommit).commit('Adds `@thegetty/quire-11ty` files')
 
   // remove temporary 11ty install directory
-  fs.rmSync(path.join(projectPath, temp11tyDirectory), { recursive: true })
+  fs.rmSync(path.join(projectPath, temp11tyDirectory), { force: true, recursive: true })
 }
 
 /**
@@ -385,6 +498,7 @@ async function versions() {
 }
 
 export const quire = {
+  ensureGitignoreEntries,
   getPath,
   getVersion,
   initStarter,
@@ -392,5 +506,7 @@ export const quire = {
   latest,
   list,
   remove,
+  stageQuireEngine,
+  syncEngineAssets,
   versions,
 }
