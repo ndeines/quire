@@ -43,15 +43,79 @@ export function getThemeFontImport (theme) {
 }
 
 /**
+ * Map a local font file extension to a CSS `@font-face` `format(...)` token.
+ */
+function inferFontFormat (src) {
+  const lower = src.toLowerCase()
+  if (lower.endsWith('.woff2')) return 'woff2'
+  if (lower.endsWith('.woff')) return 'woff'
+  if (lower.endsWith('.otf')) return 'opentype'
+  if (lower.endsWith('.ttf')) return 'truetype'
+  return ''
+}
+
+/**
+ * Normalize a local font `src` from `theme.yaml` into a web (`/_assets/fonts/...`)
+ * or PDF-relative (`_assets/fonts/...`) URL, rejecting unsafe schemes or traversal.
+ */
+function normalizeLocalFontSrc (src, forPrint = false) {
+  if (typeof src !== 'string') return null
+  const trimmed = src.trim().replace(/\\/g, '/')
+  if (!trimmed || /["'<>]/.test(trimmed) || trimmed.includes('..')) return null
+  if (/^[a-z]+:/i.test(trimmed)) return null
+
+  let rel = trimmed.replace(/^\/+/, '')
+  if (rel.startsWith('content/')) rel = rel.slice('content/'.length)
+  if (rel.startsWith('_assets/')) {
+    return forPrint ? rel : `/${rel}`
+  }
+  if (rel.startsWith('fonts/')) {
+    return forPrint ? `_assets/${rel}` : `/_assets/${rel}`
+  }
+  return forPrint ? `_assets/fonts/${rel}` : `/_assets/fonts/${rel}`
+}
+
+/**
+ * Build `@font-face` declarations for self-hosted `.woff2`/`.woff`/`.ttf`/`.otf` fonts
+ * listed under `typography.local_fonts` in `content/_data/theme.yaml`.
+ *
+ * @param  {Array|null|undefined} localFonts
+ * @param  {Object} [options]
+ * @param  {Boolean} [options.forPrint=false]
+ * @return {Array<String>}
+ */
+export function buildLocalFontFaces (localFonts, { forPrint = false } = {}) {
+  if (!Array.isArray(localFonts) || localFonts.length === 0) return []
+  const faces = []
+  for (const item of localFonts) {
+    if (!item || typeof item !== 'object') continue
+    const family = sanitizeCssValue(item.family)
+    const url = normalizeLocalFontSrc(item.src, forPrint)
+    if (!family || !url) continue
+    const weight = sanitizeCssValue(item.weight) || '400'
+    const style = sanitizeCssValue(item.style) || 'normal'
+    const display = sanitizeCssValue(item.display) || 'swap'
+    const fmt = inferFontFormat(url)
+    const srcDecl = fmt ? `url("${url}") format("${fmt}")` : `url("${url}")`
+    const quotedFamily = family.replace(/^["']|["']$/g, '')
+    faces.push(
+      `@font-face { font-family: "${quotedFamily}"; src: ${srcDecl}; font-weight: ${weight}; font-style: ${style}; font-display: ${display}; }`
+    )
+  }
+  return faces
+}
+
+/**
  * Build CSS rules from optional `content/_data/theme.yaml`.
  * Returns an empty string when no theme overrides are configured.
  *
  * @param  {Object|null|undefined} theme
  * @param  {Object} [options]
+ * @param  {Boolean} [options.forPrint=false]           Use PDF-relative `_assets/fonts/` paths for local fonts
  * @param  {Boolean} [options.includeFontImport=false]  Emit `@import url(...)` for print/PDF stylesheets
  * @return {String}
  */
-export function buildThemeCss (theme, { includeFontImport = false } = {}) {
+export function buildThemeCss (theme, { forPrint = false, includeFontImport = false } = {}) {
   if (!theme || typeof theme !== 'object') return ''
 
   const colors = theme.colors && typeof theme.colors === 'object' ? theme.colors : {}
@@ -61,6 +125,7 @@ export function buildThemeCss (theme, { includeFontImport = false } = {}) {
 
   const rootVars = []
   const rules = []
+  const fontFaces = buildLocalFontFaces(typography.local_fonts, { forPrint })
 
   const accent = sanitizeCssValue(colors.accent)
   const background = sanitizeCssValue(colors.background)
@@ -175,7 +240,7 @@ export function buildThemeCss (theme, { includeFontImport = false } = {}) {
     )
   }
 
-  // Print / PDF `@page` rules
+  // Print / PDF `@page` & print typography/color depth rules
   const printWidth = sanitizeCssValue(print.width)
   const printHeight = sanitizeCssValue(print.height)
   const printBleed = sanitizeCssValue(print.bleed)
@@ -184,6 +249,9 @@ export function buildThemeCss (theme, { includeFontImport = false } = {}) {
   const printBottom = sanitizeCssValue(print.bottom_margin)
   const printInner = sanitizeCssValue(print.inner_margin)
   const printOuter = sanitizeCssValue(print.outer_margin)
+  const printBaseFontSize = sanitizeCssValue(print.base_font_size)
+  const printTextColor = sanitizeCssValue(print.text_color) || text
+  const printAccentColor = sanitizeCssValue(print.accent_color) || accent
 
   const pageDecls = []
   if (printWidth && printHeight) {
@@ -200,6 +268,12 @@ export function buildThemeCss (theme, { includeFontImport = false } = {}) {
   }
   if (printBottom) {
     pageDecls.push(`margin-bottom: ${printBottom};`)
+  }
+  if (headingFont) {
+    pageDecls.push(`font-family: ${headingFont};`)
+  }
+  if (printTextColor) {
+    pageDecls.push(`color: ${printTextColor};`)
   }
 
   const leftPageDecls = []
@@ -223,18 +297,41 @@ export function buildThemeCss (theme, { includeFontImport = false } = {}) {
   if (rightPageDecls.length) {
     printBlocks.push(`@page:right { ${rightPageDecls.join(' ')} }`)
   }
+  if (printBaseFontSize) {
+    printBlocks.push(`html { font-size: ${printBaseFontSize}; }`)
+  }
+  if (bodyFont) {
+    printBlocks.push(`body, .quire-page__content, .quire-page__content p { font-family: ${bodyFont}; }`)
+  }
+  if (headingFont) {
+    printBlocks.push(`h1, h2, h3, h4, h5, h6, .quire-page__header .title, .quire-cover__hero .title { font-family: ${headingFont}; }`)
+  }
+  if (printTextColor) {
+    printBlocks.push(`body, .quire-page, .quire-page h1, .quire-page h2, .quire-page h3, .quire-page h4, .quire-page h5, .quire-page h6 { color: ${printTextColor}; }`)
+  }
+  if (printAccentColor) {
+    printBlocks.push(`a, .quire-page__content a, .quire-page__header .label { color: ${printAccentColor}; }`)
+  }
+  if (coverStart || coverEnd) {
+    const start = coverStart || coverEnd
+    const end = coverEnd || coverStart
+    printBlocks.push(`.quire-cover__hero { background-color: ${start}; background-image: linear-gradient(90deg, ${start}, ${end}); }`)
+  }
 
   if (printBlocks.length) {
     rules.push(`@media print { ${printBlocks.join(' ')} }`)
   }
 
-  if (!rootVars.length && !rules.length && !(includeFontImport && googleFontsUrl)) {
+  if (!fontFaces.length && !rootVars.length && !rules.length && !(includeFontImport && googleFontsUrl)) {
     return ''
   }
 
   const sections = []
   if (includeFontImport && googleFontsUrl) {
     sections.push(`@import url("${googleFontsUrl}");`)
+  }
+  if (fontFaces.length) {
+    sections.push(fontFaces.join('\n'))
   }
   if (rootVars.length) {
     sections.push(`:root { ${rootVars.join(' ')} }`)

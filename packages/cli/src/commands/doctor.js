@@ -1,29 +1,15 @@
 import { getEleventyRoot, isDecoupledProject } from '#lib/11ty/paths.js'
 import Command from '#src/Command.js'
 import chalk from 'chalk'
+import { detectPdfBrowser } from '#lib/pdf/browser-detect.js'
 import { execaCommand } from 'execa'
 import fs from 'fs-extra'
 import isQuire from '#helpers/is-quire.js'
-import os from 'node:os'
 import packageConfig from '#src/packageConfig.js'
 import path from 'node:path'
 import semver from 'semver'
 import { validateContentPages } from '#src/validators/utils.js'
 import yamlValidation from '#src/validators/validate-yaml.js'
-
-/**
- * Recursively check whether a Puppeteer Chrome/Chromium cache directory contains an executable
- */
-function hasPuppeteerChrome() {
-  const cacheDir = process.env.PUPPETEER_CACHE_DIR || path.join(os.homedir(), '.cache', 'puppeteer')
-  const chromeDir = path.join(cacheDir, 'chrome')
-  if (!fs.existsSync(chromeDir)) return false
-  try {
-    return fs.readdirSync(chromeDir).length > 0
-  } catch {
-    return false
-  }
-}
 
 /**
  * Run a shell version probe safely without throwing
@@ -119,20 +105,23 @@ export default class DoctorCommand extends Command {
       fail('Git', 'not found on PATH', 'Install Git (macOS: xcode-select --install; Windows: https://gitforwindows.org/)')
     }
 
-    // 5. PDF Renderer (Puppeteer Chrome or PrinceXML)
+    // 5. PDF Renderer (System Chrome/Edge, Puppeteer Chrome cache, or PrinceXML)
     const princeCheck = await probeCommand('prince --version')
-    const chromeReady = hasPuppeteerChrome()
-    if (chromeReady && princeCheck.ok) {
-      pass('PDF renderer', `Paged.js (Puppeteer Chrome cached) & PrinceXML (${princeCheck.output})`)
-    } else if (chromeReady) {
-      pass('PDF renderer', 'Paged.js (Puppeteer Chrome cached)')
+    const detectedBrowser = detectPdfBrowser()
+    const browserLabel = detectedBrowser
+      ? `${detectedBrowser.label}${detectedBrowser.path ? ` (${detectedBrowser.path})` : ''}`
+      : null
+    if (browserLabel && princeCheck.ok) {
+      pass('PDF renderer', `${browserLabel} & PrinceXML (${princeCheck.output})`)
+    } else if (browserLabel) {
+      pass('PDF renderer', browserLabel)
     } else if (princeCheck.ok) {
       pass('PDF renderer', `PrinceXML (${princeCheck.output})`)
     } else {
       warn(
         'PDF renderer',
-        'Puppeteer Chrome cache and PrinceXML were not found (web & EPUB will still work)',
-        'Run "npx puppeteer browsers install chrome" to enable "quire pdf"'
+        'No system Chrome/Edge, Puppeteer Chrome cache, or PrinceXML found (web & EPUB will still work)',
+        'Install Google Chrome/Edge, set PUPPETEER_EXECUTABLE_PATH, or run "npx puppeteer browsers install chrome"'
       )
     }
 

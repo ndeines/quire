@@ -1,21 +1,29 @@
-import Printer from 'pagedjs-cli'
-
+import { detectPdfBrowser } from './browser-detect.js'
+import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-
 import { splitPdf } from './split.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
-
-// FIXME: This module swallows errors currently.
 
 /**
  * A façade module for interacting with Paged.js and pagedjs-cli  
  * @see https://gitlab.coko.foundation/pagedjs/
  */
 export default async (publicationInput, coversInput, output, options = {}) => {
+  /**
+   * Auto-detect system Chrome/Edge/Chromium BEFORE importing pagedjs-cli/puppeteer,
+   * because Puppeteer caches PUPPETEER_EXECUTABLE_PATH at module load time.
+   */
+  const detectedBrowser = detectPdfBrowser()
+  if (detectedBrowser?.source === 'system' && detectedBrowser.path && !process.env.PUPPETEER_EXECUTABLE_PATH) {
+    process.env.PUPPETEER_EXECUTABLE_PATH = detectedBrowser.path
+    console.info(`[CLI:lib/pdf/pagedjs] using ${detectedBrowser.label} (${detectedBrowser.path})`)
+  }
+
+  const { default: Printer } = await import('pagedjs-cli')
+
   /**
    * Configure the Paged.js Printer options
    * @see https://gitlab.coko.foundation/pagedjs/pagedjs-cli/-/blob/main/src/cli.js
@@ -144,8 +152,9 @@ export default async (publicationInput, coversInput, output, options = {}) => {
     const rawMessage = error?.message || String(error)
     if (/Could not find Chrome|executablePath|browser was not found/i.test(rawMessage)) {
       throw new Error(
-        'PDF generation requires Chrome/Chromium for Paged.js, which is not installed in Puppeteer\'s cache.\n' +
-        '  To fix this, run: npx puppeteer browsers install chrome\n' +
+        'PDF generation requires Chrome, Chromium, or Microsoft Edge for Paged.js, which was not found.\n' +
+        '  To fix this, install Google Chrome/Edge, set PUPPETEER_EXECUTABLE_PATH, or run:\n' +
+        '    npx puppeteer browsers install chrome\n' +
         '  Or use PrinceXML if installed: quire pdf --lib prince' +
         (options.debug ? `\n\nOriginal error:\n${rawMessage}` : '')
       )

@@ -81,7 +81,7 @@
     main {
       flex: 1;
       padding: 2rem 2.5rem;
-      max-width: 1120px;
+      max-width: 1140px;
       overflow-y: auto;
     }
     h1 {
@@ -91,6 +91,7 @@
       font-size: 1.75rem;
     }
     .subtitle { color: var(--muted); margin: 0 0 1.75rem; font-size: 0.95rem; }
+    .hint { color: var(--muted); font-size: 0.8rem; margin-top: 0.25rem; }
     .panel { display: none; }
     .panel.active { display: block; }
     .card {
@@ -107,22 +108,22 @@
     }
     .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.9rem;
       margin-bottom: 1.25rem;
     }
     .stat {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 1rem 1.25rem;
+      padding: 1rem 1.2rem;
     }
-    .stat .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .stat .value { font-size: 1.5rem; font-weight: 700; margin-top: 0.35rem; }
+    .stat .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .stat .value { font-size: 1.45rem; font-weight: 700; margin-top: 0.3rem; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.9rem; }
     label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.35rem; color: var(--ink); }
-    input[type="text"], input[type="url"], input[type="number"], select, textarea {
+    input[type="text"], input[type="url"], input[type="number"], input[type="file"], select, textarea {
       width: 100%;
       padding: 0.55rem 0.7rem;
       border: 1px solid var(--border);
@@ -131,7 +132,7 @@
       font-family: inherit;
       background: #fff;
     }
-    textarea { min-height: 96px; resize: vertical; }
+    textarea { min-height: 92px; resize: vertical; }
     .color-row { display: flex; gap: 0.5rem; align-items: center; }
     .color-row input[type="color"] { width: 42px; height: 36px; border: 1px solid var(--border); border-radius: 6px; padding: 2px; cursor: pointer; }
     .btn {
@@ -146,14 +147,17 @@
       font-size: 0.88rem;
       font-weight: 500;
       cursor: pointer;
+      text-decoration: none;
     }
     .btn:hover { background: #f3efe8; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     .btn.primary:hover { background: var(--accent-hover); }
+    .btn.danger { color: var(--err); border-color: #e9c2c4; }
+    .btn.danger:hover { background: var(--err-bg); }
     .btn.sm { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
     .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
     .outline-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.45rem; }
-    .outline-item {
+    .outline-item, .row-item {
       display: flex;
       align-items: center;
       gap: 0.75rem;
@@ -161,13 +165,15 @@
       border: 1px solid var(--border);
       border-radius: 7px;
       background: #fff;
+      flex-wrap: wrap;
     }
     .outline-item .path { font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--muted); }
     .outline-item .title { font-weight: 600; flex: 1; }
     .outline-item label { display: inline-flex; align-items: center; gap: 0.3rem; margin: 0; font-size: 0.8rem; color: var(--muted); }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { text-align: left; padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--border); }
+    th, td { text-align: left; padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
     th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); background: #f2eee8; }
     .badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
     .badge.ok { background: var(--ok-bg); color: var(--ok); }
     .badge.err { background: var(--err-bg); color: var(--err); }
@@ -219,7 +225,9 @@
       <button class="active" data-tab="overview">Overview</button>
       <button data-tab="publication">Book Info</button>
       <button data-tab="outline">Pages &amp; Outline</button>
+      <button data-tab="figures">Figures &amp; Images</button>
       <button data-tab="catalogue">Catalogue</button>
+      <button data-tab="references">References</button>
       <button data-tab="theme">Design &amp; Print</button>
       <button data-tab="preview">Preview &amp; Export</button>
     </nav>
@@ -235,9 +243,10 @@
       <p class="subtitle">Every change here writes directly to your plain-text Markdown and YAML files inside <code>content/</code>.</p>
       <div class="stats">
         <div class="stat"><div class="label">Pages</div><div class="value" id="stat-pages">—</div></div>
+        <div class="stat"><div class="label">Figures</div><div class="value" id="stat-figures">—</div></div>
         <div class="stat"><div class="label">Artworks</div><div class="value" id="stat-artworks">—</div></div>
+        <div class="stat"><div class="label">References</div><div class="value" id="stat-refs">—</div></div>
         <div class="stat"><div class="label">Validation</div><div class="value" id="stat-valid">—</div></div>
-        <div class="stat"><div class="label">Engine</div><div class="value" style="font-size:1rem" id="stat-engine">—</div></div>
       </div>
 
       <div class="card">
@@ -246,8 +255,10 @@
           <button class="btn primary" id="btn-ov-build">Build Preview</button>
           <button class="btn" id="btn-ov-validate">Validate YAML &amp; Images</button>
           <button class="btn" id="btn-ov-export">Export Web &amp; EPUB</button>
+          <button class="btn" id="btn-ov-export-pdf">Export Web, EPUB &amp; PDF</button>
           <button class="btn" id="btn-ov-deploy">Set Up GitHub Pages + Codespaces</button>
         </div>
+        <div class="hint" id="pdf-status-hint" style="margin-top:0.75rem"></div>
         <div id="validation-box" style="margin-top:1rem"></div>
       </div>
 
@@ -260,23 +271,44 @@
     <!-- BOOK INFO -->
     <section class="panel" id="tab-publication">
       <h1>Book Info</h1>
-      <p class="subtitle">Updates essential fields in <code>content/_data/publication.yaml</code> while preserving all advanced metadata.</p>
+      <p class="subtitle">Updates <code>content/_data/publication.yaml</code> while preserving your header notes and untouched fields.</p>
       <form class="card" id="pub-form">
+        <h2>Essentials</h2>
         <div class="grid-2">
           <div><label for="pub-title">Title</label><input id="pub-title" type="text" required /></div>
           <div><label for="pub-subtitle">Subtitle</label><input id="pub-subtitle" type="text" /></div>
-          <div><label for="pub-url">Publication URL</label><input id="pub-url" type="url" required /></div>
+          <div>
+            <label for="pub-url">Publication URL</label>
+            <input id="pub-url" type="url" required />
+            <div class="hint">Keep <code>http://localhost:8080</code> while drafting; set to your live site URL before publishing.</div>
+          </div>
           <div><label for="pub-date">Publication Date (YYYY-MM-DD)</label><input id="pub-date" type="text" /></div>
           <div><label for="pub-lang">Language Code</label><input id="pub-lang" type="text" placeholder="en" /></div>
-          <div></div>
-          <div><label for="pub-first">Primary Author First Name</label><input id="pub-first" type="text" /></div>
-          <div><label for="pub-last">Primary Author Last Name</label><input id="pub-last" type="text" /></div>
+          <div><label for="pub-isbn">ISBN (optional)</label><input id="pub-isbn" type="text" placeholder="978-0-000000-00-0" /></div>
         </div>
         <div style="margin-top:1rem">
           <label for="pub-desc">Full Description</label>
           <textarea id="pub-desc"></textarea>
         </div>
+
+        <h2 style="margin-top:1.5rem">Publisher, Copyright &amp; License</h2>
+        <div class="grid-3">
+          <div><label for="pub-publisher-name">Publisher Name</label><input id="pub-publisher-name" type="text" placeholder="University Press / Museum" /></div>
+          <div><label for="pub-publisher-loc">Publisher Location</label><input id="pub-publisher-loc" type="text" placeholder="Los Angeles" /></div>
+          <div><label for="pub-publisher-url">Publisher URL</label><input id="pub-publisher-url" type="text" placeholder="https://example.org" /></div>
+          <div><label for="pub-copyright">Copyright Line</label><input id="pub-copyright" type="text" placeholder="© 2027 Publisher Name" /></div>
+          <div><label for="pub-license-name">License Name</label><input id="pub-license-name" type="text" placeholder="Creative Commons Attribution 4.0" /></div>
+          <div><label for="pub-license-abbr">License Abbreviation</label><input id="pub-license-abbr" type="text" placeholder="CC BY 4.0" /></div>
+          <div><label for="pub-license-url">License URL</label><input id="pub-license-url" type="text" placeholder="https://creativecommons.org/licenses/by/4.0/" /></div>
+        </div>
+
+        <h2 style="margin-top:1.5rem">Authors &amp; Contributors</h2>
+        <div id="contributors-list" style="display:flex;flex-direction:column;gap:0.6rem"></div>
         <div class="actions">
+          <button type="button" class="btn sm" id="btn-add-contributor">+ Add Contributor</button>
+        </div>
+
+        <div class="actions" style="margin-top:1.5rem">
           <button type="submit" class="btn primary">Save publication.yaml</button>
         </div>
       </form>
@@ -325,6 +357,39 @@
       </form>
     </section>
 
+    <!-- FIGURES & IMAGES -->
+    <section class="panel" id="tab-figures">
+      <h1>Figures &amp; Images</h1>
+      <p class="subtitle">Upload images directly to <code>content/_assets/images/figures/</code> and manage <code>content/_data/figures.yaml</code> without hand-editing paths.</p>
+      <div class="card">
+        <h2>Registered Figures</h2>
+        <table>
+          <thead><tr><th>Preview</th><th>ID</th><th>Label</th><th>Caption</th><th>Actions</th></tr></thead>
+          <tbody id="figures-tbody"></tbody>
+        </table>
+      </div>
+      <form class="card" id="figure-form">
+        <h2 id="fig-form-title">Add New Figure</h2>
+        <input type="hidden" id="fig-original-id" value="" />
+        <div class="grid-3">
+          <div><label for="fig-id">Figure ID</label><input id="fig-id" type="text" required placeholder="fig-1" /></div>
+          <div><label for="fig-label">Label</label><input id="fig-label" type="text" placeholder="Fig. 1" /></div>
+          <div><label for="fig-src">Image Path (relative to images/)</label><input id="fig-src" type="text" required placeholder="figures/my-photo.jpg" /></div>
+          <div><label for="fig-upload">Or Upload Image File</label><input id="fig-upload" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.svg" /></div>
+          <div><label for="fig-credit">Credit Line</label><input id="fig-credit" type="text" placeholder="Courtesy of Museum" /></div>
+          <div><label for="fig-alt">Alt Text</label><input id="fig-alt" type="text" placeholder="Descriptive alt text" /></div>
+        </div>
+        <div style="margin-top:0.9rem">
+          <label for="fig-caption">Caption</label>
+          <input id="fig-caption" type="text" placeholder="Artist, Title, Year." />
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary" id="btn-save-figure">Save Figure</button>
+          <button type="button" class="btn" id="btn-reset-figure" style="display:none">Cancel Edit</button>
+        </div>
+      </form>
+    </section>
+
     <!-- CATALOGUE -->
     <section class="panel" id="tab-catalogue">
       <h1>Exhibition Catalogue</h1>
@@ -332,10 +397,29 @@
       <div class="card">
         <h2>Current Artworks</h2>
         <table>
-          <thead><tr><th>ID</th><th>Title</th><th>Artist</th><th>Year</th><th>Medium</th></tr></thead>
+          <thead><tr><th>Image</th><th>ID</th><th>Title</th><th>Artist</th><th>Year</th><th>Actions</th></tr></thead>
           <tbody id="objects-tbody"></tbody>
         </table>
       </div>
+
+      <form class="card" id="edit-artwork-form" style="display:none">
+        <h2>Edit Artwork <code id="edit-art-id-label"></code></h2>
+        <input type="hidden" id="edit-art-id" />
+        <div class="grid-3">
+          <div><label for="edit-art-title">Title</label><input id="edit-art-title" type="text" required /></div>
+          <div><label for="edit-art-artist">Artist</label><input id="edit-art-artist" type="text" /></div>
+          <div><label for="edit-art-year">Year</label><input id="edit-art-year" type="text" /></div>
+          <div><label for="edit-art-medium">Medium</label><input id="edit-art-medium" type="text" /></div>
+          <div><label for="edit-art-dimensions">Dimensions</label><input id="edit-art-dimensions" type="text" /></div>
+          <div><label for="edit-art-location">Location</label><input id="edit-art-location" type="text" /></div>
+          <div><label for="edit-art-upload">Replace Artwork Image (optional)</label><input id="edit-art-upload" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.svg" /></div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary">Update Artwork</button>
+          <button type="button" class="btn" id="btn-cancel-edit-art">Cancel</button>
+        </div>
+      </form>
+
       <form class="card" id="add-artwork-form">
         <h2>Add Artwork Entry</h2>
         <div class="grid-3">
@@ -345,6 +429,7 @@
           <div><label for="art-medium">Medium</label><input id="art-medium" type="text" placeholder="Bronze" /></div>
           <div><label for="art-dimensions">Dimensions</label><input id="art-dimensions" type="text" placeholder="45 × 30 cm" /></div>
           <div><label for="art-location">Location / Collection</label><input id="art-location" type="text" placeholder="Museum Collection" /></div>
+          <div><label for="art-upload">Artwork Image (optional)</label><input id="art-upload" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.svg" /></div>
         </div>
         <div class="actions">
           <button type="submit" class="btn primary">Add Artwork</button>
@@ -352,10 +437,38 @@
       </form>
     </section>
 
+    <!-- REFERENCES -->
+    <section class="panel" id="tab-references">
+      <h1>Bibliography &amp; References</h1>
+      <p class="subtitle">Manage scholarly citations in <code>content/_data/references.yaml</code> for automatic <code>{% cite 'ID' %}</code> linking.</p>
+      <div class="card">
+        <h2>Current References</h2>
+        <table>
+          <thead><tr><th>Citation ID</th><th>Full Reference</th><th>Actions</th></tr></thead>
+          <tbody id="refs-tbody"></tbody>
+        </table>
+      </div>
+      <form class="card" id="ref-form">
+        <h2 id="ref-form-title">Add Reference</h2>
+        <input type="hidden" id="ref-original-id" value="" />
+        <div class="grid-2">
+          <div><label for="ref-id">Short Citation ID</label><input id="ref-id" type="text" required placeholder="Evans 1938" /></div>
+        </div>
+        <div style="margin-top:0.9rem">
+          <label for="ref-full">Full Bibliographic Entry (Markdown italics allowed)</label>
+          <textarea id="ref-full" required placeholder="Evans, Walker. *American Photographs*. New York: Museum of Modern Art, 1938."></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary">Save Reference</button>
+          <button type="button" class="btn" id="btn-reset-ref" style="display:none">Cancel Edit</button>
+        </div>
+      </form>
+    </section>
+
     <!-- DESIGN & PRINT -->
     <section class="panel" id="tab-theme">
       <h1>Design &amp; Print</h1>
-      <p class="subtitle">Upgrade-safe visual and print settings written to <code>content/_data/theme.yaml</code> (zero SCSS editing needed).</p>
+      <p class="subtitle">Upgrade-safe visual, self-hosted font, and print settings written to <code>content/_data/theme.yaml</code>.</p>
       <form class="card" id="theme-form">
         <h2>Colors</h2>
         <div class="grid-3">
@@ -377,11 +490,17 @@
           <div><label for="th-width">Content Max Width</label><input id="th-width" type="text" placeholder="760px" /></div>
           <div><label for="th-body-font">Body Font Family</label><input id="th-body-font" type="text" placeholder="'Source Sans 3', sans-serif" /></div>
           <div><label for="th-head-font">Heading Font Family</label><input id="th-head-font" type="text" placeholder="'Cormorant Garamond', serif" /></div>
-          <div><label for="th-font-size">Base Font Size</label><input id="th-font-size" type="text" placeholder="17px" /></div>
+          <div><label for="th-font-size">Base Font Size (Web)</label><input id="th-font-size" type="text" placeholder="17px" /></div>
           <div><label for="th-line-height">Line Height</label><input id="th-line-height" type="text" placeholder="1.65" /></div>
         </div>
 
-        <h2 style="margin-top:1.5rem">Print / PDF Trim &amp; Margins</h2>
+        <h2 style="margin-top:1.5rem">Self-Hosted Local Fonts (<code>content/_assets/fonts/</code>)</h2>
+        <div id="local-fonts-list" style="display:flex;flex-direction:column;gap:0.5rem"></div>
+        <div class="actions">
+          <button type="button" class="btn sm" id="btn-add-local-font">+ Add Local Font (.woff2)</button>
+        </div>
+
+        <h2 style="margin-top:1.5rem">Print / PDF Trim, Margins &amp; Typography</h2>
         <div class="grid-3">
           <div><label for="th-p-w">Page Width</label><input id="th-p-w" type="text" placeholder="8.5in" /></div>
           <div><label for="th-p-h">Page Height</label><input id="th-p-h" type="text" placeholder="11in" /></div>
@@ -400,6 +519,7 @@
           <div><label for="th-p-bot">Bottom Margin</label><input id="th-p-bot" type="text" placeholder="0.875in" /></div>
           <div><label for="th-p-in">Inner (Gutter) Margin</label><input id="th-p-in" type="text" placeholder="1in" /></div>
           <div><label for="th-p-out">Outer Margin</label><input id="th-p-out" type="text" placeholder="0.75in" /></div>
+          <div><label for="th-p-size">Print Base Font Size</label><input id="th-p-size" type="text" placeholder="9pt" /></div>
         </div>
 
         <div class="actions">
@@ -411,12 +531,13 @@
     <!-- PREVIEW & EXPORT -->
     <section class="panel" id="tab-preview">
       <h1>Preview &amp; Export</h1>
-      <p class="subtitle">Rebuild your publication, inspect it live, and download multi-format outputs.</p>
+      <p class="subtitle">Rebuild your publication, inspect it live, and download multi-format Web, EPUB, and PDF outputs.</p>
       <div class="card">
         <div class="actions" style="margin-top:0;margin-bottom:1rem">
           <button class="btn primary" id="btn-prev-build">Rebuild &amp; Refresh Preview</button>
           <a class="btn" href="/preview/" target="_blank" rel="noopener">Open Preview in New Tab</a>
           <button class="btn" id="btn-prev-export">Export Web &amp; EPUB</button>
+          <button class="btn" id="btn-prev-export-pdf">Export Web, EPUB &amp; PDF</button>
         </div>
         <div id="export-artifacts" style="margin-bottom:1rem"></div>
         <iframe class="preview-frame" id="preview-frame" src="/preview/" title="Quire Publication Preview"></iframe>
@@ -428,7 +549,13 @@
 
   <script>
     const $ = (id) => document.getElementById(id)
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
     let outlineState = []
+    let contributorsState = []
+    let localFontsState = []
+    let figuresState = []
+    let objectsState = []
+    let refsState = []
 
     function toast(message, ok = true) {
       const el = $('toast')
@@ -436,7 +563,7 @@
       el.className = ok ? 'ok' : 'err'
       el.style.display = 'block'
       clearTimeout(toast._t)
-      toast._t = setTimeout(() => { el.style.display = 'none' }, 3600)
+      toast._t = setTimeout(() => { el.style.display = 'none' }, 3800)
     }
 
     async function api(url, opts = {}) {
@@ -447,6 +574,25 @@
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || data.output || `Request failed (${res.status})`)
       return data
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result || ''))
+        reader.onerror = () => reject(new Error('Could not read selected file.'))
+        reader.readAsDataURL(file)
+      })
+    }
+
+    async function uploadImageFile(fileInput, folder = 'figures') {
+      const file = fileInput?.files?.[0]
+      if (!file) return null
+      const dataBase64 = await fileToBase64(file)
+      return api('/api/uploads', {
+        method: 'POST',
+        body: JSON.stringify({ filename: file.name, dataBase64, folder })
+      })
     }
 
     // Tab switching
@@ -471,14 +617,18 @@
       $('sidebar-project').textContent = s.projectName
       $('ov-title').textContent = s.projectName
       $('stat-pages').textContent = s.pageCount
+      $('stat-figures').textContent = s.figureCount
       $('stat-artworks').textContent = s.artworkCount
-      $('stat-engine').textContent = s.engineLayout
+      $('stat-refs').textContent = s.referenceCount
       $('stat-valid').innerHTML = s.validation.ok
         ? '<span class="badge ok">Valid</span>'
         : `<span class="badge err">${s.validation.errors.length} issue(s)</span>`
+      $('pdf-status-hint').textContent = s.pdfRenderer
+        ? `PDF Renderer ready: ${s.pdfRenderer.label}`
+        : 'PDF Renderer not detected locally (Web & EPUB work now; install Chrome/Edge or run "npx puppeteer browsers install chrome" for PDF).'
       $('sidebar-status').innerHTML =
-        `Engine: <strong>${s.engineVersion}</strong><br>` +
-        `Layout: ${s.engineLayout}<br>` +
+        `Engine: <strong>${esc(s.engineVersion)}</strong><br>` +
+        `Layout: ${esc(s.engineLayout)}<br>` +
         `Status: ${s.validation.ok ? 'Valid' : s.validation.errors.length + ' error(s)'}`
       renderValidation(s.validation)
     }
@@ -489,9 +639,46 @@
         box.innerHTML = '<span class="badge ok">All YAML files, images, outline paths, and frontmatter are valid.</span>'
       } else {
         box.innerHTML = '<div class="badge err" style="margin-bottom:0.5rem">Validation issues found</div>' +
-          '<pre class="log">' + v.errors.map((e) => e.replace(/</g, '&lt;')).join('\n\n') + '</pre>'
+          '<pre class="log">' + v.errors.map((e) => esc(e)).join('\n\n') + '</pre>'
       }
     }
+
+    function renderContributors() {
+      const list = $('contributors-list')
+      list.innerHTML = ''
+      contributorsState.forEach((c, idx) => {
+        const row = document.createElement('div')
+        row.className = 'row-item'
+        row.innerHTML = `
+          <input type="text" placeholder="First name" value="${esc(c.first_name)}" data-cfield="first_name" data-idx="${idx}" style="flex:1;min-width:120px" />
+          <input type="text" placeholder="Last name" value="${esc(c.last_name)}" data-cfield="last_name" data-idx="${idx}" style="flex:1;min-width:120px" />
+          <input type="text" placeholder="ID (e.g. erostova)" value="${esc(c.id)}" data-cfield="id" data-idx="${idx}" style="width:120px" />
+          <select data-cfield="type" data-idx="${idx}" style="width:125px">
+            <option value="primary" ${c.type !== 'secondary' ? 'selected' : ''}>primary</option>
+            <option value="secondary" ${c.type === 'secondary' ? 'selected' : ''}>secondary</option>
+          </select>
+          <input type="text" placeholder="Affiliation / Title" value="${esc(c.affiliation || c.title || '')}" data-cfield="affiliation" data-idx="${idx}" style="flex:1;min-width:140px" />
+          <button type="button" class="btn sm danger" data-remove-contrib="${idx}">Remove</button>
+        `
+        list.appendChild(row)
+      })
+    }
+
+    $('contributors-list').addEventListener('input', (e) => {
+      const el = e.target.closest('[data-cfield]')
+      if (!el) return
+      contributorsState[Number(el.dataset.idx)][el.dataset.cfield] = el.value
+    })
+    $('contributors-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-contrib]')
+      if (!btn) return
+      contributorsState.splice(Number(btn.dataset.removeContrib), 1)
+      renderContributors()
+    })
+    $('btn-add-contributor').addEventListener('click', () => {
+      contributorsState.push({ first_name: '', last_name: '', id: '', type: contributorsState.length ? 'secondary' : 'primary', affiliation: '' })
+      renderContributors()
+    })
 
     async function loadPublication() {
       const { publication: p } = await api('/api/publication')
@@ -500,11 +687,59 @@
       $('pub-url').value = p.url || 'http://localhost:8080'
       $('pub-date').value = p.pub_date ? String(p.pub_date).slice(0, 10) : ''
       $('pub-lang').value = p.language || 'en'
+      $('pub-isbn').value = p.identifier?.isbn || ''
       $('pub-desc').value = p.description?.full || ''
-      const primary = Array.isArray(p.contributor) && p.contributor[0] ? p.contributor[0] : {}
-      $('pub-first').value = primary.first_name || ''
-      $('pub-last').value = primary.last_name || ''
+      const pub0 = Array.isArray(p.publisher) && p.publisher[0] ? p.publisher[0] : {}
+      $('pub-publisher-name').value = pub0.name || ''
+      $('pub-publisher-loc').value = pub0.location || ''
+      $('pub-publisher-url').value = pub0.url || ''
+      $('pub-copyright').value = p.copyright || ''
+      $('pub-license-name').value = p.license?.name || ''
+      $('pub-license-abbr').value = p.license?.abbreviation || ''
+      $('pub-license-url').value = p.license?.url || ''
+      contributorsState = Array.isArray(p.contributor) ? p.contributor.map((c) => ({ ...c })) : []
+      renderContributors()
     }
+
+    function renderLocalFonts() {
+      const list = $('local-fonts-list')
+      list.innerHTML = ''
+      if (!localFontsState.length) {
+        list.innerHTML = '<div class="hint">No local .woff2 fonts configured yet. Drop font files into <code>content/_assets/fonts/</code> and click "+ Add Local Font".</div>'
+        return
+      }
+      localFontsState.forEach((f, idx) => {
+        const row = document.createElement('div')
+        row.className = 'row-item'
+        row.innerHTML = `
+          <input type="text" placeholder="Font Family (e.g. Foundry Serif)" value="${esc(f.family)}" data-lfield="family" data-idx="${idx}" style="flex:1;min-width:150px" />
+          <input type="text" placeholder="fonts/foundry-regular.woff2" value="${esc(f.src)}" data-lfield="src" data-idx="${idx}" style="flex:1;min-width:180px" />
+          <input type="text" placeholder="400" value="${esc(f.weight ?? '400')}" data-lfield="weight" data-idx="${idx}" style="width:80px" />
+          <select data-lfield="style" data-idx="${idx}" style="width:100px">
+            <option value="normal" ${f.style !== 'italic' ? 'selected' : ''}>normal</option>
+            <option value="italic" ${f.style === 'italic' ? 'selected' : ''}>italic</option>
+          </select>
+          <button type="button" class="btn sm danger" data-remove-lfont="${idx}">Remove</button>
+        `
+        list.appendChild(row)
+      })
+    }
+
+    $('local-fonts-list').addEventListener('input', (e) => {
+      const el = e.target.closest('[data-lfield]')
+      if (!el) return
+      localFontsState[Number(el.dataset.idx)][el.dataset.lfield] = el.value
+    })
+    $('local-fonts-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-lfont]')
+      if (!btn) return
+      localFontsState.splice(Number(btn.dataset.removeLfont), 1)
+      renderLocalFonts()
+    })
+    $('btn-add-local-font').addEventListener('click', () => {
+      localFontsState.push({ family: '', src: 'fonts/', weight: '400', style: 'normal' })
+      renderLocalFonts()
+    })
 
     async function loadTheme() {
       const { theme: t } = await api('/api/theme')
@@ -539,6 +774,9 @@
       setVal('th-p-bot', t.print?.bottom_margin)
       setVal('th-p-in', t.print?.inner_margin)
       setVal('th-p-out', t.print?.outer_margin)
+      setVal('th-p-size', t.print?.base_font_size)
+      localFontsState = Array.isArray(t.typography?.local_fonts) ? t.typography.local_fonts.map((f) => ({ ...f })) : []
+      renderLocalFonts()
     }
 
     function renderOutline() {
@@ -548,13 +786,13 @@
         const li = document.createElement('li')
         li.className = 'outline-item'
         li.innerHTML = `
-          <span class="title">${item.title.replace(/</g, '&lt;')}</span>
-          <span class="path">${item.path}</span>
+          <span class="title">${esc(item.title)}</span>
+          <span class="path">${esc(item.path)}</span>
           <label><input type="checkbox" ${item.toc ? 'checked' : ''} data-flag="toc" data-idx="${idx}"> TOC</label>
           <label><input type="checkbox" ${item.menu ? 'checked' : ''} data-flag="menu" data-idx="${idx}"> Menu</label>
           <button type="button" class="btn sm" data-move="-1" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
           <button type="button" class="btn sm" data-move="1" data-idx="${idx}" ${idx === outlineState.length - 1 ? 'disabled' : ''}>↓</button>
-          <button type="button" class="btn sm" data-edit="${item.path}">Edit</button>
+          <button type="button" class="btn sm" data-edit="${esc(item.path)}">Edit</button>
         `
         list.appendChild(li)
       })
@@ -597,24 +835,274 @@
       outlineState[Number(cb.dataset.idx)][cb.dataset.flag] = cb.checked
     })
 
-    async function loadObjects() {
-      const { object_list: items } = await api('/api/objects')
-      const tbody = $('objects-tbody')
-      if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">No artworks yet. Add your first artwork below.</td></tr>'
+    // FIGURES
+    async function loadFigures() {
+      const { figure_list: items } = await api('/api/figures')
+      figuresState = items || []
+      const tbody = $('figures-tbody')
+      if (!figuresState.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">No figures registered yet. Upload an image below.</td></tr>'
         return
       }
-      tbody.innerHTML = items.map((o) => `
+      tbody.innerHTML = figuresState.map((f) => `
         <tr>
-          <td>${String(o.id ?? '').replace(/</g, '&lt;')}</td>
-          <td><strong>${String(o.title ?? '').replace(/</g, '&lt;')}</strong></td>
-          <td>${String(o.artist ?? '').replace(/</g, '&lt;')}</td>
-          <td>${String(o.year ?? '').replace(/</g, '&lt;')}</td>
-          <td>${String(o.medium ?? '').replace(/</g, '&lt;')}</td>
+          <td>${f.src ? `<img class="thumb" src="/content-images/${esc(f.src)}" alt="" />` : '—'}</td>
+          <td><code>${esc(f.id)}</code></td>
+          <td>${esc(f.label)}</td>
+          <td>${esc(f.caption)}</td>
+          <td>
+            <button type="button" class="btn sm" data-copy-fig="${esc(f.id)}">Copy Shortcode</button>
+            <button type="button" class="btn sm" data-edit-fig="${esc(f.id)}">Edit</button>
+            <button type="button" class="btn sm danger" data-del-fig="${esc(f.id)}">Delete</button>
+          </td>
         </tr>
       `).join('')
     }
 
+    $('fig-upload').addEventListener('change', async () => {
+      try {
+        const up = await uploadImageFile($('fig-upload'), 'figures')
+        if (up) {
+          $('fig-src').value = up.src
+          if (!$('fig-id').value.trim()) {
+            $('fig-id').value = up.filename.replace(/\.[^.]+$/, '')
+          }
+          toast(`Uploaded ${up.src}`)
+        }
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+
+    $('figures-tbody').addEventListener('click', async (e) => {
+      const copyBtn = e.target.closest('[data-copy-fig]')
+      if (copyBtn) {
+        const sc = `{% figure '${copyBtn.dataset.copyFig}' %}`
+        navigator.clipboard?.writeText(sc).catch(() => {})
+        toast(`Copied ${sc}`)
+        return
+      }
+      const editBtn = e.target.closest('[data-edit-fig]')
+      if (editBtn) {
+        const f = figuresState.find((item) => String(item.id) === editBtn.dataset.editFig)
+        if (!f) return
+        $('fig-form-title').textContent = `Edit Figure "${f.id}"`
+        $('fig-original-id').value = f.id
+        $('fig-id').value = f.id
+        $('fig-label').value = f.label || ''
+        $('fig-src').value = f.src || ''
+        $('fig-caption').value = f.caption || ''
+        $('fig-credit').value = f.credit || ''
+        $('fig-alt').value = f.alt || ''
+        $('btn-reset-figure').style.display = 'inline-flex'
+        return
+      }
+      const delBtn = e.target.closest('[data-del-fig]')
+      if (delBtn) {
+        try {
+          await api(`/api/figures?id=${encodeURIComponent(delBtn.dataset.delFig)}`, { method: 'DELETE' })
+          toast(`Deleted figure "${delBtn.dataset.delFig}"`)
+          await Promise.all([loadFigures(), loadStatus()])
+        } catch (err) {
+          toast(err.message, false)
+        }
+      }
+    })
+
+    function resetFigureForm() {
+      $('figure-form').reset()
+      $('fig-original-id').value = ''
+      $('fig-form-title').textContent = 'Add New Figure'
+      $('btn-reset-figure').style.display = 'none'
+    }
+    $('btn-reset-figure').addEventListener('click', resetFigureForm)
+
+    $('figure-form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      const originalId = $('fig-original-id').value
+      try {
+        await api('/api/figures', {
+          method: originalId ? 'PUT' : 'POST',
+          body: JSON.stringify({
+            originalId: originalId || undefined,
+            id: $('fig-id').value,
+            label: $('fig-label').value,
+            src: $('fig-src').value,
+            caption: $('fig-caption').value,
+            credit: $('fig-credit').value,
+            alt: $('fig-alt').value
+          })
+        })
+        toast(originalId ? 'Updated figure in figures.yaml' : 'Added figure to figures.yaml')
+        resetFigureForm()
+        await Promise.all([loadFigures(), loadStatus()])
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+
+    // CATALOGUE OBJECTS
+    async function loadObjects() {
+      const { object_list: items } = await api('/api/objects')
+      objectsState = items || []
+      const tbody = $('objects-tbody')
+      if (!objectsState.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">No artworks yet. Add your first artwork below.</td></tr>'
+        return
+      }
+      tbody.innerHTML = objectsState.map((o) => `
+        <tr>
+          <td>${o._imageSrc ? `<img class="thumb" src="/content-images/${esc(o._imageSrc)}" alt="" />` : '—'}</td>
+          <td>${esc(o.id)}</td>
+          <td><strong>${esc(o.title)}</strong></td>
+          <td>${esc(o.artist)}</td>
+          <td>${esc(o.year)}</td>
+          <td>
+            <button type="button" class="btn sm" data-edit-art="${esc(o.id)}">Edit</button>
+            <button type="button" class="btn sm danger" data-del-art="${esc(o.id)}">Delete</button>
+          </td>
+        </tr>
+      `).join('')
+    }
+
+    $('objects-tbody').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('[data-edit-art]')
+      if (editBtn) {
+        const obj = objectsState.find((o) => String(o.id) === editBtn.dataset.editArt)
+        if (!obj) return
+        $('edit-art-id').value = obj.id
+        $('edit-art-id-label').textContent = `#${obj.id}`
+        $('edit-art-title').value = obj.title || ''
+        $('edit-art-artist').value = obj.artist || ''
+        $('edit-art-year').value = obj.year ?? ''
+        $('edit-art-medium').value = obj.medium || ''
+        $('edit-art-dimensions').value = obj.dimensions || ''
+        $('edit-art-location').value = obj.location || ''
+        $('edit-art-upload').value = ''
+        $('edit-artwork-form').style.display = 'block'
+        return
+      }
+      const delBtn = e.target.closest('[data-del-art]')
+      if (delBtn) {
+        try {
+          await api(`/api/objects?id=${encodeURIComponent(delBtn.dataset.delArt)}`, { method: 'DELETE' })
+          toast(`Removed artwork #${delBtn.dataset.delArt}`)
+          await Promise.all([loadObjects(), loadOutline(), loadStatus()])
+        } catch (err) {
+          toast(err.message, false)
+        }
+      }
+    })
+
+    $('btn-cancel-edit-art').addEventListener('click', () => { $('edit-artwork-form').style.display = 'none' })
+
+    $('edit-artwork-form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      try {
+        const up = await uploadImageFile($('edit-art-upload'), 'figures')
+        await api('/api/objects', {
+          method: 'PUT',
+          body: JSON.stringify({
+            id: $('edit-art-id').value,
+            title: $('edit-art-title').value,
+            artist: $('edit-art-artist').value,
+            year: $('edit-art-year').value,
+            medium: $('edit-art-medium').value,
+            dimensions: $('edit-art-dimensions').value,
+            location: $('edit-art-location').value,
+            ...(up ? { image_src: up.src } : {})
+          })
+        })
+        $('edit-artwork-form').style.display = 'none'
+        toast('Updated artwork')
+        await Promise.all([loadObjects(), loadFigures(), loadStatus()])
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+
+    // REFERENCES
+    async function loadReferences() {
+      const { entries } = await api('/api/references')
+      refsState = entries || []
+      const tbody = $('refs-tbody')
+      if (!refsState.length) {
+        tbody.innerHTML = '<tr><td colspan="3" style="color:var(--muted)">No references yet. Add a citation below.</td></tr>'
+        return
+      }
+      tbody.innerHTML = refsState.map((r) => `
+        <tr>
+          <td><code>${esc(r.id)}</code></td>
+          <td>${esc(r.full)}</td>
+          <td>
+            <button type="button" class="btn sm" data-copy-ref="${esc(r.id)}">Copy Cite</button>
+            <button type="button" class="btn sm" data-edit-ref="${esc(r.id)}">Edit</button>
+            <button type="button" class="btn sm danger" data-del-ref="${esc(r.id)}">Delete</button>
+          </td>
+        </tr>
+      `).join('')
+    }
+
+    $('refs-tbody').addEventListener('click', async (e) => {
+      const copyBtn = e.target.closest('[data-copy-ref]')
+      if (copyBtn) {
+        const sc = `{% cite '${copyBtn.dataset.copyRef}' %}`
+        navigator.clipboard?.writeText(sc).catch(() => {})
+        toast(`Copied ${sc}`)
+        return
+      }
+      const editBtn = e.target.closest('[data-edit-ref]')
+      if (editBtn) {
+        const r = refsState.find((item) => String(item.id) === editBtn.dataset.editRef)
+        if (!r) return
+        $('ref-form-title').textContent = `Edit Reference "${r.id}"`
+        $('ref-original-id').value = r.id
+        $('ref-id').value = r.id
+        $('ref-full').value = r.full
+        $('btn-reset-ref').style.display = 'inline-flex'
+        return
+      }
+      const delBtn = e.target.closest('[data-del-ref]')
+      if (delBtn) {
+        try {
+          await api(`/api/references?id=${encodeURIComponent(delBtn.dataset.delRef)}`, { method: 'DELETE' })
+          toast(`Deleted reference "${delBtn.dataset.delRef}"`)
+          await Promise.all([loadReferences(), loadStatus()])
+        } catch (err) {
+          toast(err.message, false)
+        }
+      }
+    })
+
+    function resetRefForm() {
+      $('ref-form').reset()
+      $('ref-original-id').value = ''
+      $('ref-form-title').textContent = 'Add Reference'
+      $('btn-reset-ref').style.display = 'none'
+    }
+    $('btn-reset-ref').addEventListener('click', resetRefForm)
+
+    $('ref-form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      const originalId = $('ref-original-id').value
+      try {
+        await api('/api/references', {
+          method: originalId ? 'PUT' : 'POST',
+          body: JSON.stringify({
+            originalId: originalId || undefined,
+            id: $('ref-id').value,
+            full: $('ref-full').value
+          })
+        })
+        toast(originalId ? 'Updated references.yaml' : 'Added reference to references.yaml')
+        resetRefForm()
+        await Promise.all([loadReferences(), loadStatus()])
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+
+    // PUBLICATION SAVE
     $('pub-form').addEventListener('submit', async (e) => {
       e.preventDefault()
       try {
@@ -626,9 +1114,16 @@
             url: $('pub-url').value,
             pub_date: $('pub-date').value,
             language: $('pub-lang').value,
+            isbn: $('pub-isbn').value,
             description_full: $('pub-desc').value,
-            primary_author_first: $('pub-first').value,
-            primary_author_last: $('pub-last').value
+            publisher_name: $('pub-publisher-name').value,
+            publisher_location: $('pub-publisher-loc').value,
+            publisher_url: $('pub-publisher-url').value,
+            copyright: $('pub-copyright').value,
+            license_name: $('pub-license-name').value,
+            license_abbreviation: $('pub-license-abbr').value,
+            license_url: $('pub-license-url').value,
+            contributors: contributorsState
           })
         })
         toast('Saved content/_data/publication.yaml')
@@ -638,6 +1133,7 @@
       }
     })
 
+    // THEME SAVE
     $('theme-form').addEventListener('submit', async (e) => {
       e.preventDefault()
       const lineHeightRaw = $('th-line-height').value.trim()
@@ -664,7 +1160,8 @@
                 body_font: $('th-body-font').value,
                 heading_font: $('th-head-font').value,
                 base_font_size: $('th-font-size').value,
-                line_height: lineHeight
+                line_height: lineHeight,
+                local_fonts: localFontsState
               },
               layout: {
                 content_max_width: $('th-width').value
@@ -677,7 +1174,8 @@
                 top_margin: $('th-p-top').value,
                 bottom_margin: $('th-p-bot').value,
                 inner_margin: $('th-p-in').value,
-                outer_margin: $('th-p-out').value
+                outer_margin: $('th-p-out').value,
+                base_font_size: $('th-p-size').value
               }
             }
           })
@@ -740,6 +1238,7 @@
     $('add-artwork-form').addEventListener('submit', async (e) => {
       e.preventDefault()
       try {
+        const up = await uploadImageFile($('art-upload'), 'figures')
         const res = await api('/api/objects', {
           method: 'POST',
           body: JSON.stringify({
@@ -748,12 +1247,13 @@
             year: $('art-year').value,
             medium: $('art-medium').value,
             dimensions: $('art-dimensions').value,
-            location: $('art-location').value
+            location: $('art-location').value,
+            ...(up ? { image_src: up.src } : {})
           })
         })
         $('add-artwork-form').reset()
-        toast(`Added artwork #${res.created.id} (${res.created.entryRelativePath})`)
-        await Promise.all([loadObjects(), loadOutline(), loadStatus()])
+        toast(`Added artwork #${res.created.objectId}`)
+        await Promise.all([loadObjects(), loadFigures(), loadOutline(), loadStatus()])
       } catch (err) {
         toast(err.message, false)
       }
@@ -775,17 +1275,17 @@
       }
     }
 
-    async function runExport() {
-      toast('Exporting Web & EPUB...')
+    async function runExport(formats = 'web,epub') {
+      toast(`Exporting ${formats}...`)
       $('activity-card').style.display = 'block'
-      $('activity-log').textContent = 'Running quire export --formats web,epub...'
+      $('activity-log').textContent = `Running quire export --formats ${formats}...`
       try {
-        const res = await api('/api/export', { method: 'POST', body: JSON.stringify({ formats: 'web,epub' }) })
+        const res = await api('/api/export', { method: 'POST', body: JSON.stringify({ formats }) })
         $('activity-log').textContent = res.output || 'Export complete.'
         $('preview-frame').src = `/preview/?t=${Date.now()}`
         if (res.artifacts && res.artifacts.length) {
           $('export-artifacts').innerHTML = '<strong>Downloads:</strong> ' + res.artifacts
-            .map((a) => `<a class="btn sm" href="${a.url}" download>${a.name} (${Math.round(a.sizeBytes / 1024)} KB)</a>`)
+            .map((a) => `<a class="btn sm" href="${a.url}" download>${esc(a.name)} (${Math.round(a.sizeBytes / 1024)} KB)</a>`)
             .join(' ')
         }
         toast('Export complete!')
@@ -798,8 +1298,10 @@
 
     $('btn-ov-build').addEventListener('click', runBuild)
     $('btn-prev-build').addEventListener('click', runBuild)
-    $('btn-ov-export').addEventListener('click', runExport)
-    $('btn-prev-export').addEventListener('click', runExport)
+    $('btn-ov-export').addEventListener('click', () => runExport('web,epub'))
+    $('btn-prev-export').addEventListener('click', () => runExport('web,epub'))
+    $('btn-ov-export-pdf').addEventListener('click', () => runExport('web,epub,pdf'))
+    $('btn-prev-export-pdf').addEventListener('click', () => runExport('web,epub,pdf'))
     $('btn-ov-validate').addEventListener('click', async () => {
       const v = await api('/api/validate', { method: 'POST' })
       renderValidation(v)
@@ -819,7 +1321,7 @@
       }
     })
 
-    Promise.all([loadStatus(), loadPublication(), loadTheme(), loadOutline(), loadObjects()])
+    Promise.all([loadStatus(), loadPublication(), loadTheme(), loadOutline(), loadFigures(), loadObjects(), loadReferences()])
       .catch((err) => toast(err.message, false))
   </script>
 </body>

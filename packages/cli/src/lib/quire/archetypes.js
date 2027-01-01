@@ -465,6 +465,11 @@ export function applyArchetype(projectPath, options = {}) {
     '',
     'typography:',
     '  # google_fonts_url: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Source+Sans+3:wght@400;600&display=swap"',
+    '  # local_fonts: # Drop .woff2 files into content/_assets/fonts/ and declare them here:',
+    '  #   - family: "My Foundry Serif"',
+    '  #     src: "fonts/my-foundry-regular.woff2"',
+    '  #     weight: 400',
+    '  #     style: "normal"',
     '  # body_font: "\'Source Sans 3\', sans-serif"',
     '  # heading_font: "\'Cormorant Garamond\', serif"',
     '  # base_font_size: "17px"',
@@ -482,6 +487,7 @@ export function applyArchetype(projectPath, options = {}) {
     '  # bottom_margin: "0.875in"',
     '  # inner_margin: "1in"',
     '  # outer_margin: "0.75in"',
+    '  # base_font_size: "9pt"',
     ''
   ].join('\n')
 

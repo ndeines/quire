@@ -9,18 +9,23 @@ import {
 } from '#src/lib/quire/deploy-templates.js'
 import { getEleventyRoot, isDecoupledProject } from '#lib/11ty/paths.js'
 import { validateContentPages, validateOutlinePaths } from '#src/validators/utils.js'
+import { detectPdfBrowser } from '#lib/pdf/browser-detect.js'
 import { execa } from 'execa'
 import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import http from 'node:http'
 import path from 'node:path'
 import { resolveStaticPath } from '#src/commands/server.js'
+import { slugifyName } from '#src/lib/quire/archetypes.js'
 import yaml from 'js-yaml'
 import yamlValidation from '#src/validators/validate-yaml.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CLI_BIN_PATH = path.resolve(__dirname, '..', '..', '..', 'bin', 'cli.js')
 const STUDIO_UI_PATH = path.join(__dirname, 'ui.html')
+
+const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'])
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -65,6 +70,63 @@ export function resolveContentMarkdownPath(projectRoot, relPath) {
   const target = path.resolve(contentRoot, cleaned)
   if (!target.startsWith(`${contentRoot}${path.sep}`)) return null
   return target
+}
+
+/**
+ * Save a base64-encoded image safely inside `<projectRoot>/content/_assets/images/`.
+ *
+ * @param  {String} projectRoot
+ * @param  {Object} payload
+ * @param  {String} payload.filename
+ * @param  {String} payload.dataBase64
+ * @param  {String} [payload.folder='figures']  Only '' or 'figures' allowed
+ * @return {{ filename: String, previewUrl: String, relativePath: String, sizeBytes: Number, src: String }}
+ */
+export function saveUploadedImage(projectRoot, { dataBase64, filename, folder = 'figures' } = {}) {
+  if (typeof filename !== 'string' || !filename.trim()) {
+    throw new Error('Image filename is required.')
+  }
+  if (typeof dataBase64 !== 'string' || !dataBase64.trim()) {
+    throw new Error('Image data is required.')
+  }
+
+  const rawExt = path.extname(filename)
+  const ext = rawExt.toLowerCase()
+  if (!ALLOWED_IMAGE_EXTS.has(ext)) {
+    throw new Error(`Unsupported image format "${ext || '(none)'}". Allowed formats: ${[...ALLOWED_IMAGE_EXTS].join(', ')}.`)
+  }
+
+  const safeFolder = folder === '' ? '' : 'figures'
+  const baseSlug = slugifyName(path.basename(filename, rawExt), 'uploaded-image')
+  const safeName = `${baseSlug}${ext}`
+
+  const stripped = dataBase64.replace(/^data:[^;]+;base64,/i, '').trim()
+  const buffer = Buffer.from(stripped, 'base64')
+  if (buffer.length === 0) {
+    throw new Error('Uploaded image file is empty.')
+  }
+  if (buffer.length > MAX_UPLOAD_BYTES) {
+    throw new Error('Uploaded image exceeds the 10 MB limit.')
+  }
+
+  const imagesRoot = path.resolve(projectRoot, 'content', '_assets', 'images')
+  const targetDir = safeFolder ? path.join(imagesRoot, safeFolder) : imagesRoot
+  const targetPath = path.resolve(targetDir, safeName)
+  if (!targetPath.startsWith(`${imagesRoot}${path.sep}`)) {
+    throw new Error('Invalid image upload destination.')
+  }
+
+  fs.ensureDirSync(targetDir)
+  fs.writeFileSync(targetPath, buffer)
+
+  const src = safeFolder ? `${safeFolder}/${safeName}` : safeName
+  return {
+    filename: safeName,
+    previewUrl: `/content-images/${src}`,
+    relativePath: path.relative(projectRoot, targetPath).split(path.sep).join('/'),
+    sizeBytes: buffer.length,
+    src
+  }
 }
 
 /**
@@ -148,7 +210,7 @@ export function runProjectValidation(projectRoot) {
 
 /**
  * Clean empty strings out of a nested theme config object so saved `theme.yaml` stays concise,
- * while preserving unknown top-level keys so schema validation rejects them with HTTP 400.
+ * while preserving unknown top-level keys (so schema validation rejects them) and `local_fonts` arrays.
  */
 function pruneEmptyThemeFields(input) {
   if (!input || typeof input !== 'object') return {}
@@ -163,6 +225,27 @@ function pruneEmptyThemeFields(input) {
     const cleaned = {}
     for (const [key, val] of Object.entries(rawSection)) {
       if (val === undefined || val === null) continue
+      if (key === 'local_fonts' && Array.isArray(val)) {
+        const cleanFonts = val
+          .filter((item) => item && typeof item === 'object' && String(item.family || '').trim() && String(item.src || '').trim())
+          .map((item) => {
+            const entry = {
+              family: String(item.family).trim(),
+              src: String(item.src).trim()
+            }
+            if (item.weight !== undefined && item.weight !== null && String(item.weight).trim()) {
+              entry.weight = item.weight
+            }
+            if (item.style && String(item.style).trim()) {
+              entry.style = String(item.style).trim()
+            }
+            return entry
+          })
+        if (cleanFonts.length > 0) {
+          cleaned.local_fonts = cleanFonts
+        }
+        continue
+      }
       if (typeof val === 'string' && !val.trim()) continue
       cleaned[key] = typeof val === 'string' ? val.trim() : val
     }
@@ -171,6 +254,23 @@ function pruneEmptyThemeFields(input) {
     }
   }
   return result
+}
+
+/**
+ * Extract leading comment block (if any) from an existing YAML file so saves preserve author notes.
+ */
+function extractLeadingComments(filePath) {
+  if (!fs.existsSync(filePath)) return ''
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/)
+  const headerLines = []
+  for (const line of lines) {
+    if (line.trim().startsWith('#') || (headerLines.length > 0 && line.trim() === '')) {
+      headerLines.push(line)
+    } else {
+      break
+    }
+  }
+  return headerLines.length ? `${headerLines.join('\n').trimEnd()}\n\n` : ''
 }
 
 /**
@@ -198,15 +298,15 @@ function validateYamlTextBeforeSave(targetPath, yamlText, projectRoot) {
 }
 
 /**
- * Parse a JSON request body safely with a size cap (2 MB).
+ * Parse a JSON request body safely with a 15 MB cap (allowing base64 image uploads up to 10 MB).
  */
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let raw = ''
     req.on('data', (chunk) => {
       raw += chunk
-      if (raw.length > 2 * 1024 * 1024) {
-        reject(new Error('Request body exceeds 2 MB limit.'))
+      if (raw.length > 15 * 1024 * 1024) {
+        reject(new Error('Request body exceeds 15 MB limit.'))
         req.destroy()
       }
     })
@@ -292,7 +392,23 @@ export function createStudioServer(projectRoot, options = {}) {
         return
       }
 
-      // 2. Built site live preview under /preview/
+      // 2. Live thumbnails from content/_assets/images/
+      if (req.method === 'GET' && pathname.startsWith('/content-images/')) {
+        const imagesRoot = path.join(resolvedRoot, 'content', '_assets', 'images')
+        const subUrl = pathname.slice('/content-images'.length)
+        const filePath = resolveStaticPath(imagesRoot, subUrl)
+        if (!filePath) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+          res.end('Image not found')
+          return
+        }
+        const ext = path.extname(filePath).toLowerCase()
+        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' })
+        fs.createReadStream(filePath).pipe(res)
+        return
+      }
+
+      // 3. Built site live preview under /preview/
       if (req.method === 'GET' && (pathname === '/preview' || pathname.startsWith('/preview/'))) {
         const siteRoot = path.join(resolvedRoot, '_site')
         if (!fs.existsSync(siteRoot)) {
@@ -316,7 +432,7 @@ export function createStudioServer(projectRoot, options = {}) {
         return
       }
 
-      // 3. Fallback static asset resolution for absolute /_assets/... links rendered inside /preview/ iframe
+      // 4. Fallback static asset resolution for absolute /_assets/... links rendered inside /preview/ iframe
       if (req.method === 'GET' && !pathname.startsWith('/api/')) {
         const siteRoot = path.join(resolvedRoot, '_site')
         if (fs.existsSync(siteRoot)) {
@@ -330,7 +446,7 @@ export function createStudioServer(projectRoot, options = {}) {
         }
       }
 
-      // 4. API: Project Status
+      // 5. API: Project Status
       if (req.method === 'GET' && pathname === '/api/status') {
         const decoupled = isDecoupledProject(resolvedRoot)
         const engineRoot = getEleventyRoot(resolvedRoot)
@@ -344,32 +460,48 @@ export function createStudioServer(projectRoot, options = {}) {
           }
         }
         const pages = scanProjectPages(resolvedRoot)
-        const objectsPath = path.join(resolvedRoot, 'content', '_data', 'objects.yaml')
-        let artworkCount = 0
-        if (fs.existsSync(objectsPath)) {
+        const countList = (filename, prop) => {
+          const p = path.join(resolvedRoot, 'content', '_data', filename)
+          if (!fs.existsSync(p)) return 0
           try {
-            const objDoc = yaml.load(fs.readFileSync(objectsPath, 'utf8'))
-            artworkCount = Array.isArray(objDoc?.object_list) ? objDoc.object_list.length : 0
+            const doc = yaml.load(fs.readFileSync(p, 'utf8'))
+            return Array.isArray(doc?.[prop]) ? doc[prop].length : 0
           } catch {
-            artworkCount = 0
+            return 0
           }
         }
+        const pdfBrowser = detectPdfBrowser()
         const validation = runProjectValidation(resolvedRoot)
         sendJson(res, 200, {
-          artworkCount,
+          artworkCount: countList('objects.yaml', 'object_list'),
           engineLayout: decoupled ? 'decoupled (.quire-engine/)' : 'ejected (project root)',
           engineVersion,
+          figureCount: countList('figures.yaml', 'figure_list'),
           hasOutline: fs.existsSync(path.join(resolvedRoot, 'content', '_data', 'outline.yaml')),
           hasSite: fs.existsSync(path.join(resolvedRoot, '_site', 'index.html')),
           hasTheme: fs.existsSync(path.join(resolvedRoot, 'content', '_data', 'theme.yaml')),
           pageCount: pages.length,
+          pdfRenderer: pdfBrowser ? { label: pdfBrowser.label, source: pdfBrowser.source } : null,
           projectName: path.basename(resolvedRoot),
+          referenceCount: countList('references.yaml', 'entries'),
           validation
         })
         return
       }
 
-      // 5. API: Publication Metadata (`publication.yaml`)
+      // 6. API: Image Upload (`content/_assets/images/[figures/]`)
+      if (req.method === 'POST' && pathname === '/api/uploads') {
+        const body = await readJsonBody(req)
+        try {
+          const uploaded = saveUploadedImage(resolvedRoot, body)
+          sendJson(res, 201, { ok: true, ...uploaded })
+        } catch (error) {
+          sendJson(res, 400, { error: error.message })
+        }
+        return
+      }
+
+      // 7. API: Publication Metadata (`publication.yaml`)
       if (pathname === '/api/publication') {
         const pubPath = path.join(resolvedRoot, 'content', '_data', 'publication.yaml')
         if (req.method === 'GET') {
@@ -401,7 +533,55 @@ export function createStudioServer(projectRoot, options = {}) {
               full: String(body.description_full)
             }
           }
-          if (body.primary_author_first !== undefined || body.primary_author_last !== undefined) {
+          if (body.copyright !== undefined) {
+            merged.copyright = String(body.copyright)
+          }
+          if (body.isbn !== undefined) {
+            merged.identifier = {
+              ...(existing.identifier && typeof existing.identifier === 'object' ? existing.identifier : {}),
+              isbn: String(body.isbn).trim() || null
+            }
+          }
+          if (body.publisher_name !== undefined || body.publisher_location !== undefined || body.publisher_url !== undefined) {
+            const publishers = Array.isArray(existing.publisher) && existing.publisher.length
+              ? existing.publisher.map((p) => ({ ...p }))
+              : [{}]
+            publishers[0] = {
+              ...publishers[0],
+              ...(body.publisher_name !== undefined ? { name: String(body.publisher_name) } : {}),
+              ...(body.publisher_location !== undefined ? { location: String(body.publisher_location) } : {}),
+              ...(body.publisher_url !== undefined ? { url: String(body.publisher_url).trim() || null } : {})
+            }
+            merged.publisher = publishers
+          }
+          if (body.license_name !== undefined || body.license_abbreviation !== undefined || body.license_url !== undefined) {
+            merged.license = {
+              ...(existing.license && typeof existing.license === 'object' ? existing.license : {}),
+              ...(body.license_name !== undefined ? { name: String(body.license_name) } : {}),
+              ...(body.license_abbreviation !== undefined ? { abbreviation: String(body.license_abbreviation) } : {}),
+              ...(body.license_url !== undefined ? { url: String(body.license_url) } : {})
+            }
+          }
+
+          if (Array.isArray(body.contributors)) {
+            merged.contributor = body.contributors
+              .filter((c) => c && (String(c.first_name || '').trim() || String(c.last_name || '').trim() || String(c.full_name || '').trim()))
+              .map((c, idx) => {
+                const first = String(c.first_name || '').trim()
+                const last = String(c.last_name || '').trim()
+                const id = String(c.id || '').trim() || slugifyName(`${first[0] || ''}${last || first || `contrib-${idx + 1}`}`, `contrib${idx + 1}`).replace(/-/g, '')
+                const entry = {
+                  first_name: first,
+                  id,
+                  last_name: last,
+                  type: c.type === 'secondary' ? 'secondary' : 'primary'
+                }
+                if (c.title && String(c.title).trim()) entry.title = String(c.title).trim()
+                if (c.affiliation && String(c.affiliation).trim()) entry.affiliation = String(c.affiliation).trim()
+                if (c.bio && String(c.bio).trim()) entry.bio = String(c.bio).trim()
+                return entry
+              })
+          } else if (body.primary_author_first !== undefined || body.primary_author_last !== undefined) {
             const contributors = Array.isArray(existing.contributor) ? [...existing.contributor] : []
             if (contributors.length === 0) {
               contributors.push({
@@ -420,9 +600,12 @@ export function createStudioServer(projectRoot, options = {}) {
             merged.contributor = contributors
           }
 
-          const dumped = yaml
+          const commentHeader = extractLeadingComments(pubPath)
+          const dumpedBody = yaml
             .dump(merged, { lineWidth: -1, noRefs: true })
             .replace(/^pub_date:\s*['"](\d{4}-\d{2}-\d{2})['"]\s*$/m, 'pub_date: $1')
+          const dumped = `${commentHeader}${dumpedBody}`
+
           try {
             validateYamlTextBeforeSave(pubPath, dumped, resolvedRoot)
           } catch (error) {
@@ -437,7 +620,7 @@ export function createStudioServer(projectRoot, options = {}) {
         }
       }
 
-      // 6. API: Theme Styling (`theme.yaml`)
+      // 8. API: Theme Styling (`theme.yaml`)
       if (pathname === '/api/theme') {
         const themePath = path.join(resolvedRoot, 'content', '_data', 'theme.yaml')
         if (req.method === 'GET') {
@@ -489,7 +672,7 @@ export function createStudioServer(projectRoot, options = {}) {
         }
       }
 
-      // 7. API: Outline & Page Ordering (`outline.yaml`)
+      // 9. API: Outline & Page Ordering (`outline.yaml`)
       if (pathname === '/api/outline') {
         const outlinePath = path.join(resolvedRoot, 'content', '_data', 'outline.yaml')
         if (req.method === 'GET') {
@@ -561,7 +744,7 @@ export function createStudioServer(projectRoot, options = {}) {
         }
       }
 
-      // 8. API: Read / Update individual Markdown page
+      // 10. API: Read / Update individual Markdown page
       if (pathname === '/api/page') {
         if (req.method === 'GET') {
           const relPath = urlObj.searchParams.get('path') || ''
@@ -599,7 +782,7 @@ export function createStudioServer(projectRoot, options = {}) {
         }
       }
 
-      // 9. API: Create new page (`addPage`)
+      // 11. API: Create new page (`addPage`)
       if (req.method === 'POST' && pathname === '/api/pages') {
         const body = await readJsonBody(req)
         try {
@@ -610,7 +793,6 @@ export function createStudioServer(projectRoot, options = {}) {
             subtitle: body.subtitle || '',
             title: body.title
           })
-          // If outline.yaml is active, append the newly created page so its order stays managed
           const outlinePath = path.join(resolvedRoot, 'content', '_data', 'outline.yaml')
           if (fs.existsSync(outlinePath)) {
             const doc = yaml.load(fs.readFileSync(outlinePath, 'utf8')) || {}
@@ -627,22 +809,129 @@ export function createStudioServer(projectRoot, options = {}) {
         return
       }
 
-      // 10. API: Catalogue Objects (`objects.yaml`) & Add Artwork (`addArtwork`)
-      if (pathname === '/api/objects') {
-        const objectsPath = path.join(resolvedRoot, 'content', '_data', 'objects.yaml')
+      // 12. API: Figures (`figures.yaml`) Full CRUD
+      if (pathname === '/api/figures') {
+        const figuresPath = path.join(resolvedRoot, 'content', '_data', 'figures.yaml')
+        const loadFigures = () => (fs.existsSync(figuresPath) ? (yaml.load(fs.readFileSync(figuresPath, 'utf8')) || { figure_list: [] }) : { figure_list: [] })
+
         if (req.method === 'GET') {
-          const doc = fs.existsSync(objectsPath) ? (yaml.load(fs.readFileSync(objectsPath, 'utf8')) || {}) : {}
-          sendJson(res, 200, {
-            object_list: Array.isArray(doc.object_list) ? doc.object_list : []
-          })
+          const doc = loadFigures()
+          sendJson(res, 200, { figure_list: Array.isArray(doc.figure_list) ? doc.figure_list : [] })
           return
         }
+
+        if (req.method === 'POST' || req.method === 'PUT') {
+          const body = await readJsonBody(req)
+          const doc = loadFigures()
+          const list = Array.isArray(doc.figure_list) ? [...doc.figure_list] : []
+          const id = String(body.id || '').trim()
+          if (!id) {
+            sendJson(res, 400, { error: 'Figure "id" is required.' })
+            return
+          }
+          const src = String(body.src || '').trim()
+          if (!src) {
+            sendJson(res, 400, { error: 'Figure image "src" is required.' })
+            return
+          }
+
+          const record = {
+            alt: String(body.alt || body.caption || id),
+            caption: String(body.caption || ''),
+            credit: String(body.credit || ''),
+            id,
+            label: String(body.label || `Fig. ${id}`),
+            src,
+            zoom: Boolean(body.zoom)
+          }
+
+          const lookupId = req.method === 'PUT' ? String(body.originalId || id) : id
+          const existingIdx = list.findIndex((f) => String(f.id) === lookupId)
+
+          if (req.method === 'POST') {
+            if (existingIdx !== -1) {
+              sendJson(res, 400, { error: `A figure with id "${id}" already exists.` })
+              return
+            }
+            list.push(record)
+          } else {
+            if (existingIdx === -1) {
+              sendJson(res, 404, { error: `Figure "${lookupId}" was not found.` })
+              return
+            }
+            list[existingIdx] = { ...list[existingIdx], ...record }
+          }
+
+          const nextDoc = { ...doc, figure_list: list }
+          const dumped = yaml.dump(nextDoc, { lineWidth: -1, noRefs: true })
+          try {
+            validateYamlTextBeforeSave(figuresPath, dumped, resolvedRoot)
+          } catch (error) {
+            sendJson(res, 400, { error: error.reason || error.message })
+            return
+          }
+
+          fs.ensureDirSync(path.dirname(figuresPath))
+          fs.writeFileSync(figuresPath, dumped, 'utf8')
+          sendJson(res, req.method === 'POST' ? 201 : 200, { figure: record, ok: true })
+          return
+        }
+
+        if (req.method === 'DELETE') {
+          const body = await readJsonBody(req)
+          const id = String(urlObj.searchParams.get('id') || body.id || '').trim()
+          if (!id) {
+            sendJson(res, 400, { error: 'Figure "id" is required to delete.' })
+            return
+          }
+          const doc = loadFigures()
+          const list = Array.isArray(doc.figure_list) ? doc.figure_list : []
+          const nextList = list.filter((f) => String(f.id) !== id)
+          if (nextList.length === list.length) {
+            sendJson(res, 404, { error: `Figure "${id}" was not found.` })
+            return
+          }
+          fs.writeFileSync(figuresPath, yaml.dump({ ...doc, figure_list: nextList }, { lineWidth: -1, noRefs: true }), 'utf8')
+          sendJson(res, 200, { deletedId: id, ok: true })
+          return
+        }
+      }
+
+      // 13. API: Catalogue Objects (`objects.yaml`) Full CRUD
+      if (pathname === '/api/objects') {
+        const objectsPath = path.join(resolvedRoot, 'content', '_data', 'objects.yaml')
+        const figuresPath = path.join(resolvedRoot, 'content', '_data', 'figures.yaml')
+        const loadObjects = () => (fs.existsSync(objectsPath) ? (yaml.load(fs.readFileSync(objectsPath, 'utf8')) || { object_list: [] }) : { object_list: [] })
+
+        if (req.method === 'GET') {
+          const doc = loadObjects()
+          const figDoc = fs.existsSync(figuresPath) ? (yaml.load(fs.readFileSync(figuresPath, 'utf8')) || {}) : {}
+          const figMap = new Map((figDoc.figure_list || []).map((f) => [String(f.id), f]))
+          const list = (Array.isArray(doc.object_list) ? doc.object_list : []).map((obj) => {
+            const firstFigId = Array.isArray(obj.figure) && obj.figure[0]?.id ? String(obj.figure[0].id) : null
+            const fig = firstFigId ? figMap.get(firstFigId) : null
+            return {
+              ...obj,
+              _figureId: firstFigId,
+              _imageSrc: fig?.src || null
+            }
+          })
+          sendJson(res, 200, { object_list: list })
+          return
+        }
+
         if (req.method === 'POST') {
           const body = await readJsonBody(req)
           try {
+            let localImageAbsPath
+            if (body.image_src && typeof body.image_src === 'string') {
+              const candidate = path.resolve(resolvedRoot, 'content', '_assets', 'images', body.image_src.replace(/^\/+/, ''))
+              if (fs.existsSync(candidate)) localImageAbsPath = candidate
+            }
             const created = addArtwork(resolvedRoot, {
               artist: body.artist,
               dimensions: body.dimensions,
+              imagePath: localImageAbsPath,
               location: body.location,
               medium: body.medium,
               title: body.title,
@@ -666,16 +955,187 @@ export function createStudioServer(projectRoot, options = {}) {
           }
           return
         }
+
+        if (req.method === 'PUT') {
+          const body = await readJsonBody(req)
+          const id = String(body.id ?? '').trim()
+          if (!id) {
+            sendJson(res, 400, { error: 'Artwork "id" is required to update.' })
+            return
+          }
+          const doc = loadObjects()
+          const list = Array.isArray(doc.object_list) ? [...doc.object_list] : []
+          const idx = list.findIndex((o) => String(o.id) === id)
+          if (idx === -1) {
+            sendJson(res, 404, { error: `Artwork "${id}" was not found.` })
+            return
+          }
+
+          const updated = { ...list[idx] }
+          if (body.title !== undefined) updated.title = String(body.title)
+          if (body.artist !== undefined) updated.artist = String(body.artist)
+          if (body.year !== undefined) {
+            const rawYear = String(body.year).trim()
+            updated.year = /^\d{4}$/.test(rawYear) ? Number(rawYear) : rawYear
+          }
+          if (body.medium !== undefined) updated.medium = String(body.medium)
+          if (body.dimensions !== undefined) updated.dimensions = String(body.dimensions)
+          if (body.location !== undefined) updated.location = String(body.location)
+          list[idx] = updated
+
+          const nextDoc = { ...doc, object_list: list }
+          const dumped = yaml.dump(nextDoc, { lineWidth: -1, noRefs: true })
+          try {
+            validateYamlTextBeforeSave(objectsPath, dumped, resolvedRoot)
+          } catch (error) {
+            sendJson(res, 400, { error: error.reason || error.message })
+            return
+          }
+
+          // Optionally swap linked figure image src in figures.yaml
+          if (body.image_src && typeof body.image_src === 'string' && fs.existsSync(figuresPath)) {
+            const firstFigId = Array.isArray(updated.figure) && updated.figure[0]?.id ? String(updated.figure[0].id) : null
+            if (firstFigId) {
+              const figDoc = yaml.load(fs.readFileSync(figuresPath, 'utf8')) || {}
+              if (Array.isArray(figDoc.figure_list)) {
+                const fig = figDoc.figure_list.find((f) => String(f.id) === firstFigId)
+                if (fig) {
+                  fig.src = body.image_src.trim()
+                  const figDumped = yaml.dump(figDoc, { lineWidth: -1, noRefs: true })
+                  try {
+                    validateYamlTextBeforeSave(figuresPath, figDumped, resolvedRoot)
+                    fs.writeFileSync(figuresPath, figDumped, 'utf8')
+                  } catch (error) {
+                    sendJson(res, 400, { error: error.reason || error.message })
+                    return
+                  }
+                }
+              }
+            }
+          }
+
+          fs.writeFileSync(objectsPath, dumped, 'utf8')
+          sendJson(res, 200, { object: updated, ok: true })
+          return
+        }
+
+        if (req.method === 'DELETE') {
+          const body = await readJsonBody(req)
+          const id = String(urlObj.searchParams.get('id') || body.id || '').trim()
+          if (!id) {
+            sendJson(res, 400, { error: 'Artwork "id" is required to delete.' })
+            return
+          }
+          const doc = loadObjects()
+          const list = Array.isArray(doc.object_list) ? doc.object_list : []
+          const nextList = list.filter((o) => String(o.id) !== id)
+          if (nextList.length === list.length) {
+            sendJson(res, 404, { error: `Artwork "${id}" was not found.` })
+            return
+          }
+
+          fs.writeFileSync(objectsPath, yaml.dump({ ...doc, object_list: nextList }, { lineWidth: -1, noRefs: true }), 'utf8')
+
+          // Also remove matching catalogue/<id>.md entry and prune it from outline.yaml if listed
+          const entryRel = `catalogue/${id}.md`
+          const entryFull = path.join(resolvedRoot, 'content', 'catalogue', `${id}.md`)
+          if (fs.existsSync(entryFull)) {
+            fs.removeSync(entryFull)
+          }
+          const outlinePath = path.join(resolvedRoot, 'content', '_data', 'outline.yaml')
+          if (fs.existsSync(outlinePath)) {
+            const outDoc = yaml.load(fs.readFileSync(outlinePath, 'utf8')) || {}
+            if (Array.isArray(outDoc.pages)) {
+              outDoc.pages = outDoc.pages.filter((p) => (typeof p === 'string' ? p : p?.path) !== entryRel)
+              fs.writeFileSync(outlinePath, yaml.dump(outDoc, { lineWidth: -1, noRefs: true }), 'utf8')
+            }
+          }
+
+          sendJson(res, 200, { deletedId: id, ok: true })
+          return
+        }
       }
 
-      // 11. API: Validate
+      // 14. API: Scholarly References (`references.yaml`) Full CRUD
+      if (pathname === '/api/references') {
+        const refsPath = path.join(resolvedRoot, 'content', '_data', 'references.yaml')
+        const loadRefs = () => (fs.existsSync(refsPath) ? (yaml.load(fs.readFileSync(refsPath, 'utf8')) || { entries: [] }) : { entries: [] })
+
+        if (req.method === 'GET') {
+          const doc = loadRefs()
+          sendJson(res, 200, { entries: Array.isArray(doc.entries) ? doc.entries : [] })
+          return
+        }
+
+        if (req.method === 'POST' || req.method === 'PUT') {
+          const body = await readJsonBody(req)
+          const id = String(body.id || '').trim()
+          const full = String(body.full || '').trim()
+          if (!id || !full) {
+            sendJson(res, 400, { error: 'Both citation "id" (e.g. "Smith 2024") and "full" bibliography text are required.' })
+            return
+          }
+          const doc = loadRefs()
+          const entries = Array.isArray(doc.entries) ? [...doc.entries] : []
+          const lookupId = req.method === 'PUT' ? String(body.originalId || id) : id
+          const idx = entries.findIndex((e) => String(e.id) === lookupId)
+
+          if (req.method === 'POST') {
+            if (idx !== -1) {
+              sendJson(res, 400, { error: `Reference "${id}" already exists.` })
+              return
+            }
+            entries.push({ full, id })
+          } else {
+            if (idx === -1) {
+              sendJson(res, 404, { error: `Reference "${lookupId}" was not found.` })
+              return
+            }
+            entries[idx] = { full, id }
+          }
+
+          const dumped = yaml.dump({ entries }, { lineWidth: -1, noRefs: true })
+          try {
+            validateYamlTextBeforeSave(refsPath, dumped, resolvedRoot)
+          } catch (error) {
+            sendJson(res, 400, { error: error.reason || error.message })
+            return
+          }
+
+          fs.ensureDirSync(path.dirname(refsPath))
+          fs.writeFileSync(refsPath, dumped, 'utf8')
+          sendJson(res, req.method === 'POST' ? 201 : 200, { entry: { full, id }, ok: true })
+          return
+        }
+
+        if (req.method === 'DELETE') {
+          const body = await readJsonBody(req)
+          const id = String(urlObj.searchParams.get('id') || body.id || '').trim()
+          if (!id) {
+            sendJson(res, 400, { error: 'Reference "id" is required to delete.' })
+            return
+          }
+          const doc = loadRefs()
+          const entries = Array.isArray(doc.entries) ? doc.entries : []
+          const next = entries.filter((e) => String(e.id) !== id)
+          if (next.length === entries.length) {
+            sendJson(res, 404, { error: `Reference "${id}" was not found.` })
+            return
+          }
+          fs.writeFileSync(refsPath, yaml.dump({ entries: next }, { lineWidth: -1, noRefs: true }), 'utf8')
+          sendJson(res, 200, { deletedId: id, ok: true })
+          return
+        }
+      }
+
+      // 15. API: Validate
       if (req.method === 'POST' && pathname === '/api/validate') {
         const result = runProjectValidation(resolvedRoot)
         sendJson(res, 200, result)
         return
       }
 
-      // 12. API: Build
+      // 16. API: Build
       if (req.method === 'POST' && pathname === '/api/build') {
         if (buildInProgress) {
           sendJson(res, 409, { error: 'A build or export is already running. Please wait for it to finish.' })
@@ -691,7 +1151,7 @@ export function createStudioServer(projectRoot, options = {}) {
         return
       }
 
-      // 13. API: Export
+      // 17. API: Export (Web, EPUB, and optional PDF)
       if (req.method === 'POST' && pathname === '/api/export') {
         if (buildInProgress) {
           sendJson(res, 409, { error: 'A build or export is already running. Please wait for it to finish.' })
@@ -726,7 +1186,7 @@ export function createStudioServer(projectRoot, options = {}) {
         return
       }
 
-      // 14. API: Deploy / Sandbox Scaffolding
+      // 18. API: Deploy / Sandbox Scaffolding
       if (req.method === 'POST' && pathname === '/api/deploy') {
         const body = await readJsonBody(req)
         const decoupled = isDecoupledProject(resolvedRoot)
