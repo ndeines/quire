@@ -29,6 +29,7 @@ export default function (eleventyConfig) {
     const figure = getFigureMedia(fig)
     if (!figure) {
       logger.error(`[ref shortcode] "fig" parameter doesn't correspond to a valid figure id in "figures.yaml". Fig: ${fig}`)
+      return ''
     }
 
     const text = params.text ? params.text : figure.label
@@ -42,13 +43,14 @@ export default function (eleventyConfig) {
      * Image sequences
      */
     const { id, isSequence, sequences, startCanvasIndex } = figure
-    const { files, transition: figureTransition } = (isSequence && sequences[0]) || {}
+    const { files, transition: figureTransition } = (isSequence && sequences?.[0]) || {}
     const transition = params.transition || figureTransition || defaultSequenceTransition
 
     /**
      * Get the index of the filename provided in the start parameter
      */
     const findStartIndex = (start) => {
+      if (!Array.isArray(files)) return -1
       return files.findIndex((file) => file && path.parse(file).name === start)
     }
     const startIndex = start && isSequence ? findStartIndex(start) : startCanvasIndex

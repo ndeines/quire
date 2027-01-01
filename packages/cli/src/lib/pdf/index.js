@@ -29,8 +29,7 @@ export default async (name = 'pagedjs', options = {}) => {
       break
     }
     default:
-      console.error(`[CLI:lib/pdf] Unrecognized PDF library '${name}'`)
-      return
+      throw new Error(`[CLI:lib/pdf] Unrecognized PDF library '${name}'. Supported libraries: pagedjs, prince.`)
   }
 
   const { default: pdfLib } = await dynamicImport(lib.path)

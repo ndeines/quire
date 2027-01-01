@@ -29,7 +29,7 @@ export default function (eleventyConfig, options) {
   eleventyConfig.addFilter('getFigureMedia', (id) => getFigureMedia(eleventyConfig, id))
   eleventyConfig.addFilter('getObject', (id) => getObject(eleventyConfig, id))
   eleventyConfig.addFilter('initials', (person, options) => initials(person, options))
-  eleventyConfig.addFilter('keywords', () => keywords(eleventyConfig))
+  eleventyConfig.addFilter('keywords', () => keywords(eleventyConfig, eleventyConfig.globalData))
   eleventyConfig.addFilter('sortContributors', (contributors) => sortContributors(eleventyConfig, contributors))
   eleventyConfig.addFilter('sortReferences', (items) => sortReferences(eleventyConfig, items))
   /**

@@ -46,12 +46,19 @@ export default class BuildCommand extends Command {
       console.debug('[CLI] Command \'%s\' called with options %o', this.name(), options)
     }
 
-    if (options['11ty'] === 'cli') {
-      if (options.debug) console.debug('[CLI] running eleventy using lib/11ty cli')
-      await cli.build(options)
-    } else {
-      if (options.debug) console.debug('[CLI] running eleventy using lib/11ty api')
-      await api.build(options)
+    try {
+      await clean(projectRoot, paths, options)
+
+      if (options['11ty'] === 'cli') {
+        if (options.debug) console.debug('[CLI] running eleventy using lib/11ty cli')
+        await cli.build(options)
+      } else {
+        if (options.debug) console.debug('[CLI] running eleventy using lib/11ty api')
+        await api.build(options)
+      }
+    } catch (error) {
+      if (options.debug) console.error(error)
+      process.exitCode = error.exitCode || 1
     }
   }
 
@@ -62,6 +69,5 @@ export default class BuildCommand extends Command {
     if (options.debug) {
       console.debug('[CLI] Calling \'build\' command pre-action with options', options)
     }
-    clean(projectRoot, paths, options)
   }
 }

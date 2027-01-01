@@ -161,8 +161,7 @@ export default async (publicationInput, coversInput, output, options = {}) => {
     }
     throw error
   } finally {
-    // Leave the printer open for debug logs
-    if (!options.debug && printer?.browser) {
+    if (printer?.browser) {
       await printer.close?.()
     }
   }

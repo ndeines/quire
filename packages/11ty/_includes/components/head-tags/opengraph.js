@@ -19,6 +19,7 @@ export default function (eleventyConfig) {
     const pageType = page && page.type
 
     const promoFigure = getFigureMedia('promo-image')
+    const promoUri = promoFigure?.derivatives?.full?.paths?.uri
     const coverImage = page.cover ? path.posix.join(config.figures.imageDir, page.cover) : undefined
 
     const meta = [
@@ -33,21 +34,21 @@ export default function (eleventyConfig) {
       {
         property: 'og:image',
         content: pageType !== 'essay'
-          ? promoFigure.derivatives.full.paths.uri
-          : coverImage || promoFigure.derivatives.full.paths.uri
+          ? promoUri
+          : coverImage || promoUri
       },
       {
         property: 'og:description',
         content: pageType !== 'essay'
-          ? description.one_line || description.full
-          : page.abstract || description.one_line || description.full
+          ? description?.one_line || description?.full
+          : page.abstract || description?.one_line || description?.full
       }
     ]
 
     if (pageType !== 'essay' && pub_type === 'book') {
       meta.push({ property: 'og:type', content: 'book' })
       meta.push({
-        property: 'og:book:isbn', content: identifier.isbn && identifier.isbn.replace(/-/g, '')
+        property: 'og:book:isbn', content: identifier?.isbn && identifier.isbn.replace(/-/g, '')
       })
       meta.push({ property: 'og:book:release_date', content: pub_date })
     } else {

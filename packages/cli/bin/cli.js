@@ -17,7 +17,7 @@ const INTERVAL = Object.freeze({
 })
 
 const updateChannel = config.get('updateChannel')
-const updateIterval = config.get('updateIterval')
+const updateInterval = config.get('updateInterval')
 
 /**
  * Create a notifier to Check for quire-cli updates
@@ -28,7 +28,7 @@ const updateIterval = config.get('updateIterval')
 const notifier = updateNotifier({
   distTag: updateChannel,
   pkg: packageConfig,
-  updateCheckInterval: INTERVAL[updateIterval],
+  updateCheckInterval: INTERVAL[updateInterval],
 })
 
 notifier.notify({ defer: false })

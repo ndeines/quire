@@ -21,7 +21,7 @@ export default function (eleventyConfig) {
     const imagePath = () => {
       if (!publication.url) return
       if (layout !== 'essay' || !cover) {
-        return promoFigure.derivatives.full.paths.internal
+        return promoFigure?.derivatives?.full?.paths?.internal
       } else {
         return path.posix.join(imageDir, cover)
       }
@@ -43,8 +43,8 @@ export default function (eleventyConfig) {
       {
         name: 'twitter:description',
         content: layout !== 'essay'
-          ? description.one_line || description.full
-          : abstract || description.one_line || description.full
+          ? description?.one_line || description?.full
+          : abstract || description?.one_line || description?.full
       },
       {
         name: 'twitter:image',

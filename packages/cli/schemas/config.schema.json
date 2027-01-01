@@ -3,6 +3,17 @@
   "title": "Quire Config Schema",
   "type": "object",
   "properties": {
+    "accessibilityMetadata": {
+      "type": "object",
+      "properties": {
+        "accessibilitySummary": { "type": ["string", "null"] },
+        "accessMode": { "type": "array", "items": { "type": "string" } },
+        "accessModeSufficient": { "type": "array", "items": { "type": "string" } },
+        "accessibilityFeature": { "type": "array", "items": { "type": "string" } },
+        "accessibilityHazard": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
     "accordion": {
       "type": "object",
       "properties": {
@@ -27,21 +38,22 @@
           },
           "required": ["collapseText", "expandText"]
         }
-      },
-      "required": ["controls", "copyButton", "globalControls"]
+      }
     },
 
     "analytics": {
       "type": "object",
       "properties": {
-        "googleId": { "type": "string" }
-      },
-      "required": ["googleId"]
+        "googleId": { "type": ["string", "null"] }
+      }
     },
 
     "bylineFormat": {
       "oneOf": [
-        { "type": "string", "enum": ["name", "name-title"] },
+        {
+          "type": "string",
+          "enum": ["bio", "initials", "name", "name-title", "name-title-block", "string"]
+        },
         { "type": "boolean", "enum": [false] }
       ]
     },
@@ -52,8 +64,7 @@
         "displayOnPage": { "type": "boolean" },
         "displayShort": { "type": "boolean" },
         "heading": { "type": "string" }
-      },
-      "required": ["displayOnPage", "displayShort", "heading"]
+      }
     },
 
     "citations": {
@@ -64,8 +75,7 @@
           "type": "string",
           "enum": ["text", "icon"]
         }
-      },
-      "required": ["divider", "popupStyle"]
+      }
     },
 
     "entryPage": {
@@ -73,8 +83,7 @@
       "properties": {
         "sideBySide": { "type": "boolean" },
         "objectLinkText": { "type": "string" }
-      },
-      "required": ["sideBySide", "objectLinkText"]
+      }
     },
 
     "epub": {
@@ -82,26 +91,24 @@
       "properties": {
         "defaultCoverImage": { "type": "string" },
         "outputDir": { "type": "string" }
-      },
-      "required": ["defaultCoverImage", "outputDir"]
+      }
     },
 
     "footnotes": {
       "type": "object",
       "properties": {
-        "backlinkSymbol": { "type": "string" }
-      },
-      "required": ["backlinkSymbol"]
+        "backlinkSymbol": { "type": ["string", "null"] }
+      }
     },
 
     "figures": {
       "type": "object",
       "properties": {
         "assetDir": { "type": "string" },
+        "defaultLabel": { "type": ["string", "null"] },
         "enableModal": { "type": "boolean" },
         "imageDir": { "type": "string" }
-      },
-      "required": ["assetDir", "enableModal", "imageDir"]
+      }
     },
 
     "licenseIcons": { "type": "boolean" },
@@ -110,8 +117,7 @@
       "type": "object",
       "properties": {
         "defaultLocale": { "type": "string" }
-      },
-      "required": ["defaultLocale"]
+      }
     },
 
     "menuType": {
@@ -124,16 +130,14 @@
       "properties": {
         "nextButtonText": { "type": "string" },
         "prevButtonText": { "type": "string" }
-      },
-      "required": ["nextButtonText", "prevButtonText"]
+      }
     },
 
     "pageTitle": {
       "type": "object",
       "properties": {
         "labelDivider": { "type": "string" }
-      },
-      "required": ["labelDivider"]
+      }
     },
 
     "pdf": {
@@ -150,35 +154,31 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "header": { "type": "boolean" },
-                  "footer": { "type": "boolean" },
+                  "header": { "type": ["boolean", "null"] },
+                  "footer": { "type": ["boolean", "null"] },
                   "label": { "type": "string" }
                 }
               }
             },
             "coverPage": { "type": "boolean" },
             "output": { "type": "boolean" }
-          },
-          "required": ["accessLinks", "coverPage", "output"]
+          }
         },
 
         "publicationPDF": {
           "type": "object",
           "properties": {
             "output": { "type": "boolean" }
-          },
-          "required": ["output"]
+          }
         }
-      },
-      "required": ["filename", "outputDir", "pagePDF", "publicationPDF"]
+      }
     },
 
     "ref": {
       "type": "object",
       "properties": {
         "sequenceTransition": { "type": "number" }
-      },
-      "required": ["sequenceTransition"]
+      }
     },
 
     "searchEnabled": { "type": "boolean" },
@@ -187,29 +187,7 @@
       "type": "object",
       "properties": {
         "contributorDivider": { "type": "string" }
-      },
-      "required": ["contributorDivider"]
+      }
     }
-  },
-
-  "required": [
-    "accordion",
-    "analytics",
-    "bylineFormat",
-    "bibliography",
-    "citations",
-    "entryPage",
-    "epub",
-    "footnotes",
-    "figures",
-    "licenseIcons",
-    "localization",
-    "menuType",
-    "navigation",
-    "pageTitle",
-    "pdf",
-    "ref",
-    "searchEnabled",
-    "tableOfContents"
-  ]
+  }
 }

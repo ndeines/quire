@@ -17,6 +17,12 @@
           },
           "full": {
             "type": "string"
+          },
+          "short": {
+            "type": ["string", "null"]
+          },
+          "sort_as": {
+            "type": ["string", "null"]
           }
         },
         "required": [

@@ -1,33 +1,9 @@
+import { checkPagePDF } from '#lib/pdf/checkPagePdf.js'
 import { html, oneLine } from '#lib/common-tags/index.js'
 import chalkFactory from '#lib/chalk/index.js'
-import checkFormat from '../collections/filters/output.js'
 import path from 'node:path'
 
 const logger = chalkFactory('configuration:bibliography')
-
-/**
- * @function checkPagePDF
- *
- * @param {Object} config pdf object from Quire config
- * @param {Array<string>,string,undefined} outputs outputs setting from page frontmatter
- * @param {bool} frontmatterSetting pdf page setting from page frontmatter
- *
- * Check if the PDF link should be generated for this page
- */
-const checkPagePDF = (config, outputs, frontmatterSetting) => {
-  // Is the output being created?
-  if (!checkFormat('pdf', { data: { outputs } })) {
-    return false
-  }
-
-  // Are the footer links set?
-  if (config.pagePDF.accessLinks.find((al) => al.footer === true) === undefined) {
-    return false
-  }
-
-  // Return the core logic check
-  return (config.pagePDF.output === true && frontmatterSetting !== false) || frontmatterSetting === true
-}
 
 /**
  * Renders a bibliography of references from page citations.
@@ -102,7 +78,7 @@ export default function (eleventyConfig, { page }) {
     `
 
     const downloadLink = () => {
-      if (!checkPagePDF(pdfConfig, outputs, pagePDFOutput) || page.data.layout === 'cover') {
+      if (!checkPagePDF(pdfConfig, outputs, pagePDFOutput, 'footer') || page.data.layout === 'cover') {
         return ''
       }
 

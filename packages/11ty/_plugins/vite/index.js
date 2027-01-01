@@ -2,6 +2,7 @@ import EleventyVitePlugin from '@11ty/eleventy-plugin-vite'
 import copy from 'rollup-plugin-copy'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
+import { getSassOptions } from '#lib/sass/index.js'
 import path from 'node:path'
 
 /**
@@ -113,17 +114,7 @@ export default function (eleventyConfig, { directoryConfig, publication }) {
        */
       css: {
         preprocessorOptions: {
-          scss: {
-            api: 'modern-compiler',
-            loadPaths: [path.resolve('node_modules'), engineNodeModules],
-            quietDeps: true,
-            silenceDeprecations: [
-              'color-functions',
-              'global-builtin',
-              'if-function',
-              'import'
-            ]
-          }
+          scss: getSassOptions()
         }
       },
       /**

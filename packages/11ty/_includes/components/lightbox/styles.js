@@ -1,12 +1,11 @@
-import { fileURLToPath } from 'node:url'
 import { html } from '#lib/common-tags/index.js'
 import chalkFactory from '#lib/chalk/index.js'
 import fs from 'fs'
+import { getSassOptions } from '#lib/sass/index.js'
 import path from 'node:path'
 import * as sass from 'sass'
 
 const logger = chalkFactory('lightbox:styles')
-const engineNodeModules = fileURLToPath(new URL('../../../node_modules', import.meta.url))
 
 /**
  * Lightbox Styles Tag
@@ -22,18 +21,7 @@ export default function (eleventyConfig) {
   if (!fs.existsSync(lightboxStylesPath)) {
     logger.warn(`q-lightbox component styles were not found at ${lightboxStylesPath}, this may cause the lightbox to behave unexpectedly.`)
   } else {
-    const sassOptions = {
-      api: 'modern-compiler',
-      loadPaths: [path.resolve('node_modules'), engineNodeModules],
-      quietDeps: true,
-      silenceDeprecations: [
-        'color-functions',
-        'global-builtin',
-        'if-function',
-        'import'
-      ]
-    }
-    lightboxCSS = sass.compile(lightboxStylesPath, sassOptions)
+    lightboxCSS = sass.compile(lightboxStylesPath, getSassOptions())
   }
 
   return function () {

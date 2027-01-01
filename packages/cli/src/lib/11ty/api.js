@@ -80,8 +80,6 @@ const factory = async (options = {}) => {
  */
 export default {
   build: async (options = {}) => {
-    process.cwd(projectRoot)
-
     console.info('[CLI:11ty] running eleventy build')
 
     process.env.ELEVENTY_ENV = 'production'
@@ -89,13 +87,11 @@ export default {
 
     const eleventy = await factory(options)
 
-    eleventy.setDryRun(options.dryrun)
+    eleventy.setDryRun(Boolean(options.dryRun))
 
     await eleventy.write()
   },
   serve: async (options = {}) => {
-    process.cwd(projectRoot)
-
     console.info('[CLI:11ty] running development server')
 
     process.env.ELEVENTY_ENV = 'development'
@@ -107,7 +103,7 @@ export default {
 
     await eleventy.serve(options.port)
 
-    process.on("SIGINT", async () => {
+    process.on('SIGINT', async () => {
       await eleventy.stopWatch()
       process.exit(0)
     })

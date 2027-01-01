@@ -8,8 +8,7 @@ import isQuire from '#helpers/is-quire.js'
 import packageConfig from '#src/packageConfig.js'
 import path from 'node:path'
 import semver from 'semver'
-import { validateContentPages } from '#src/validators/utils.js'
-import yamlValidation from '#src/validators/validate-yaml.js'
+import { validateProject } from '#src/validators/project.js'
 
 /**
  * Run a shell version probe safely without throwing
@@ -171,32 +170,12 @@ export default class DoctorCommand extends Command {
             pass('Quire 11ty template', `v${pkg.version || 'unknown'}`)
           }
         } catch {
-          warn('Project package.json', 'could not parse package.json')
+          fail('Project package.json', 'could not parse package.json', `Fix JSON syntax in ${pkgPath} or run "quire update"`)
         }
       }
 
       // Run YAML & frontmatter validation
-      const dataPath = path.join(cwd, 'content', '_data')
-      const yamlFiles = fs.existsSync(dataPath)
-        ? fs.readdirSync(dataPath)
-          .filter((file) => file.endsWith('.yaml') || file.endsWith('.yml'))
-          .map((file) => path.join(dataPath, file))
-        : []
-
-      const parsedData = {}
-      const validationErrors = []
-      for (const file of yamlFiles) {
-        try {
-          const doc = yamlValidation(file, cwd)
-          parsedData[path.basename(file, path.extname(file))] = doc
-        } catch (error) {
-          validationErrors.push(error.reason || error.message)
-        }
-      }
-
-      for (const err of validateContentPages(cwd, parsedData)) {
-        validationErrors.push(err.reason || err.message)
-      }
+      const { errors: validationErrors } = validateProject(cwd)
 
       if (validationErrors.length === 0) {
         pass('YAML & page frontmatter', 'valid (no issues found)')

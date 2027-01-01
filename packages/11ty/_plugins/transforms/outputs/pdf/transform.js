@@ -13,13 +13,13 @@ const logger = chalkFactory('pdf:transform')
  * @param      {String}  content      Output content
  * @return     {Array}   The transformed content string
  */
-export default function (eleventyConfig, collections, content) {
+export default async function (eleventyConfig, collections, content) {
   const pageTitle = eleventyConfig.getFilter('pageTitle')
   const slugify = eleventyConfig.getFilter('slugify')
   const citation = eleventyConfig.getFilter('citation')
   const citePage = eleventyConfig.getFilter('citePage')
   const formatCitation = eleventyConfig.getFilter('formatCitation')
-  const { pdf: pdfConfig } = eleventyConfig.globalData.config
+  const { pdf: pdfConfig = {} } = eleventyConfig.globalData.config || {}
   const slugifyIds = eleventyConfig.getFilter('slugifyIds')
 
   const writeOutput = writer(eleventyConfig)
@@ -94,19 +94,19 @@ export default function (eleventyConfig, collections, content) {
     const footnoteItems = element.querySelectorAll('.footnote-item')
     footnoteItems.forEach((item) => {
       const id = item.getAttribute('id')
-      item.setAttribute('id', `${prefix}-${id}`)
+      if (id) item.setAttribute('id', `${prefix}-${id}`)
     })
     const footnoteBackrefs = element.querySelectorAll('.footnote-backref')
     footnoteBackrefs.forEach((item) => {
       const href = item.getAttribute('href')
-      item.setAttribute('href', `#${prefix}-${href.replace(/^#/, '')}`)
+      if (href) item.setAttribute('href', `#${prefix}-${href.replace(/^#/, '')}`)
     })
     const footnoteRefAnchors = element.querySelectorAll('.footnote-ref-anchor')
     footnoteRefAnchors.forEach((item) => {
       const href = item.getAttribute('href')
       const id = item.getAttribute('id')
-      item.setAttribute('href', `#${prefix}-${href.replace(/^#/, '')}`)
-      item.setAttribute('id', `${prefix}-${id}`)
+      if (href) item.setAttribute('href', `#${prefix}-${href.replace(/^#/, '')}`)
+      if (id) item.setAttribute('id', `${prefix}-${id}`)
     })
   }
 
@@ -118,7 +118,7 @@ export default function (eleventyConfig, collections, content) {
    * @param {Object} document JSDom `document` object of a section element
    */
   const trimLeadingSeparator = (document) => {
-    const urlPath = eleventyConfig.globalData.publication.pathname
+    const urlPath = eleventyConfig.globalData.publication?.pathname || '/'
 
     /**
      * This function removes either the deploy path or just the leading slash
@@ -142,11 +142,13 @@ export default function (eleventyConfig, collections, content) {
 
     document.querySelectorAll('[src]').forEach((asset) => {
       const src = asset.getAttribute('src')
-      asset.setAttribute('src', trimDeployPathComponentOrSlash(src))
+      if (src) asset.setAttribute('src', trimDeployPathComponentOrSlash(src))
     })
 
     document.querySelectorAll('[style*="background-image"]').forEach((element) => {
-      const backgroundImageUrl = element.style.backgroundImage.match(/[(](.*)[)]/)[1] || ''
+      const match = element.style.backgroundImage.match(/[(](.*)[)]/)
+      if (!match) return
+      const backgroundImageUrl = match[1] || ''
       element.style.backgroundImage = `url('${trimDeployPathComponentOrSlash(backgroundImageUrl)}')`
     })
   }
@@ -163,12 +165,12 @@ export default function (eleventyConfig, collections, content) {
     // NB: `id` must match the @id slug scheme in `base.11ty.js` so the cover pages have the same keys
     const accessURL = page.data.canonicalURL
     const contributors = page.data.pageContributors ?? []
-    const copyright = page.data.publication.copyright
+    const copyright = page.data.publication?.copyright
     const id = `page-${slugify(page.data.pageData.url)}`
 
     // @todo Need license *text* per example
 
-    const license = page.data.publication.license.name
+    const license = page.data.publication?.license?.name || ''
 
     // @todo replace date in mla citation
     /**
@@ -230,8 +232,8 @@ export default function (eleventyConfig, collections, content) {
     element.querySelectorAll('details.accordion-section').forEach((accordionSection) => {
       // Transfer accordion section's heading, content to a new `section` element
       const summary = accordionSection.querySelector('summary')
-      const headingContent = summary.innerHTML
-      summary.remove()
+      const headingContent = summary ? summary.innerHTML : ''
+      if (summary) summary.remove()
 
       const section = element.ownerDocument.createElement('section')
       section.classList.add('accordion-section')
@@ -257,8 +259,8 @@ export default function (eleventyConfig, collections, content) {
   const sectionElement = document.createElement('section')
   const pageId = mainElement.dataset.pageId
 
-  const hasPagePDF = (currentPage.data.page_pdf_output === true) || (pdfConfig.pagePDF.output === true && currentPage.data.page_pdf_output !== false)
-  const hasCoverPage = (currentPage.data.page_pdf_output === true) || (pdfConfig.pagePDF.output === true && currentPage.data.page_pdf_output !== false)
+  const hasPagePDF = (currentPage.data.page_pdf_output === true) || (pdfConfig?.pagePDF?.output === true && currentPage.data.page_pdf_output !== false)
+  const hasCoverPage = (currentPage.data.page_pdf_cover === true) || (pdfConfig?.pagePDF?.coverPage !== false && currentPage.data.page_pdf_cover !== false)
 
   sectionElement.innerHTML = mainElement.innerHTML
 
@@ -294,7 +296,7 @@ export default function (eleventyConfig, collections, content) {
    * every item in the collection will have `sectionContent`
    */
   if (collections.pdf.every(({ sectionElement }) => !!sectionElement)) {
-    writeOutput(collections.pdf)
+    await writeOutput(collections.pdf)
   }
 
   // Return unmodified `content`

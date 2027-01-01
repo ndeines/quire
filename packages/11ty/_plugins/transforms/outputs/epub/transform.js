@@ -98,6 +98,7 @@ export default function (eleventyConfig, collections, content, returnTransformed
   const page = collections.epub[index]
   const { document, window } = new JSDOM(epubContent).window
   const mainElement = document.querySelector('main[data-output-path]')
+  if (!mainElement) return content
 
   const title = removeHTML(pageTitle(page.data))
   const body = document.createElement('body')
@@ -151,24 +152,28 @@ export default function (eleventyConfig, collections, content, returnTransformed
     }
     if (!isPageLink(href)) return
 
-    function relativeUrl (path) {
+    function relativeUrl (linkPath) {
       const base = eleventyConfig.baseURL || 'http://localhost'
-      let url
       try {
-        url = new URL(path)
-      } catch (TypeError) {
-        url = new URL(path, base)
+        return new URL(linkPath)
+      } catch {
+        try {
+          return new URL(linkPath, base)
+        } catch {
+          return null
+        }
       }
-      return url
     }
-    const { hash, pathname } = relativeUrl(href)
+    const parsed = relativeUrl(href)
+    if (!parsed) return
+    const { hash, pathname } = parsed
 
-    const index = collections.epub
+    const targetIndex = collections.epub
       .findIndex(({ url }) => url === pathname)
 
-    if (index === -1) return
+    if (targetIndex === -1) return
 
-    linkElement.setAttribute('href', `${filename(index, collections.epub[index])}${hash}`)
+    linkElement.setAttribute('href', `${filename(targetIndex, collections.epub[targetIndex])}${hash}`)
   })
 
   /**

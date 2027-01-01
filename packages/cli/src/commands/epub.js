@@ -48,10 +48,11 @@ export default class EpubCommand extends Command {
     if (!fs.existsSync(input)) {
       if (options.build === false) {
         console.error(chalk.red(`[quire epub]: Unable to find EPUB input at ${input}\nPlease first run the 'quire build' command.`))
-        process.exit(1)
+        process.exitCode = 1
+        return
       }
       console.info('Site build not found — running "quire build" first...')
-      clean(projectRoot, paths, options)
+      await clean(projectRoot, paths, options)
       await cli.build(options)
     }
 
@@ -64,7 +65,8 @@ export default class EpubCommand extends Command {
 
       if (!fs.existsSync(siteOutput)) {
         console.error(chalk.red(`[quire epub]: EPUB generation finished without creating ${siteOutput}.`))
-        process.exit(1)
+        process.exitCode = 1
+        return
       }
 
       // Preserve legacy root output for backwards compatibility with existing scripts and tests
@@ -77,10 +79,12 @@ export default class EpubCommand extends Command {
         console.debug(`[CLI:epub] Compatibility copy written to ${relLegacyOutput}`)
       }
 
-      if (options.open) open(siteOutput)
+      if (options.open) {
+        await open(siteOutput).catch(() => {})
+      }
     } catch (error) {
       console.error(chalk.red(`[quire epub]: ${error.message || error}`))
-      process.exit(1)
+      process.exitCode = 1
     }
   }
 

@@ -8,9 +8,8 @@ import libEpub from '#lib/epub/index.js'
 import libPdf from '#lib/pdf/index.js'
 import path from 'node:path'
 import testcwd from '#helpers/test-cwd.js'
-import { validateContentPages } from '#src/validators/utils.js'
+import { validateProject } from '#src/validators/project.js'
 import yaml from 'js-yaml'
-import yamlValidation from '#src/validators/validate-yaml.js'
 
 const VALID_FORMATS = ['web', 'epub', 'pdf']
 
@@ -72,26 +71,7 @@ export default class ExportCommand extends Command {
     // Step 1: Pre-flight validation
     if (!options.skipValidate) {
       console.info(chalk.bold('Step 1: Validating YAML files and page frontmatter...'))
-      const dataPath = path.join(projectRoot, 'content', '_data')
-      const files = fs.existsSync(dataPath)
-        ? fs.readdirSync(dataPath)
-          .filter((file) => file.endsWith('.yaml') || file.endsWith('.yml'))
-          .map((file) => path.join(dataPath, file))
-        : []
-
-      const parsedData = {}
-      const errors = []
-      for (const file of files) {
-        try {
-          const doc = yamlValidation(file, projectRoot)
-          parsedData[path.basename(file, path.extname(file))] = doc
-        } catch (error) {
-          errors.push(error.reason || error.message)
-        }
-      }
-      for (const err of validateContentPages(projectRoot, parsedData)) {
-        errors.push(err.reason || err.message)
-      }
+      const { errors } = validateProject(projectRoot)
 
       if (errors.length > 0) {
         errors.forEach((msg) => console.error(chalk.red(msg)))
@@ -104,21 +84,26 @@ export default class ExportCommand extends Command {
 
     // Step 2: Build static web site (+ PDF/EPUB inputs)
     console.info(chalk.bold('Step 2: Building publication site...'))
-    clean(projectRoot, paths, options)
-    await cli.build(options)
+    await clean(projectRoot, paths, options)
+    let buildError = null
+    try {
+      await cli.build(options)
+    } catch (error) {
+      buildError = error
+    }
 
     const results = [
       {
-        detail: `${paths.output}/`,
+        detail: buildError ? (buildError.message || String(buildError)) : `${paths.output}/`,
         label: 'Web site',
-        ok: fs.existsSync(path.join(projectRoot, paths.output))
+        ok: !buildError && fs.existsSync(path.join(projectRoot, paths.output))
       }
     ]
 
     let hasFailure = !results[0].ok
 
     // Step 3: EPUB
-    if (requestedFormats.includes('epub')) {
+    if (!buildError && requestedFormats.includes('epub')) {
       console.info(chalk.bold('\nStep 3: Generating EPUB...'))
       const epubInput = path.join(projectRoot, paths.epub)
       const siteEpub = path.join(projectRoot, paths.output, '_assets', 'downloads', 'publication.epub')
@@ -147,22 +132,27 @@ export default class ExportCommand extends Command {
     }
 
     // Step 4: PDF
-    if (requestedFormats.includes('pdf')) {
+    if (!buildError && requestedFormats.includes('pdf')) {
       console.info(chalk.bold('\nStep 4: Generating PDF...'))
       const publicationInput = path.join(projectRoot, paths.output, 'pdf.html')
       const coversInput = path.join(projectRoot, paths.output, 'pdf-covers.html')
       const configPath = path.join(projectRoot, 'content', '_data', 'config.yaml')
-      const quireConfig = fs.existsSync(configPath)
-        ? yaml.load(fs.readFileSync(configPath, 'utf8'))
-        : {}
-      const pdfOutput = quireConfig?.pdf !== undefined
-        ? path.join(projectRoot, paths.output, quireConfig.pdf.outputDir, `${quireConfig.pdf.filename}.pdf`)
-        : path.join(projectRoot, `${options.pdfLib || 'pagedjs'}.pdf`)
 
       try {
+        const quireConfig = fs.existsSync(configPath)
+          ? (yaml.load(fs.readFileSync(configPath, 'utf8')) || {})
+          : {}
+        const pdfConf = quireConfig?.pdf && typeof quireConfig.pdf === 'object' ? quireConfig.pdf : {}
+        const pdfOutput = path.join(
+          projectRoot,
+          paths.output,
+          pdfConf.outputDir || '/_assets/downloads',
+          `${pdfConf.filename || 'publication'}.pdf`
+        )
+
         const pdfGenerator = await libPdf(options.pdfLib || 'pagedjs', {
           debug: options.debug,
-          pdfConfig: quireConfig?.pdf
+          pdfConfig: quireConfig?.pdf && typeof quireConfig.pdf === 'object' ? quireConfig.pdf : undefined
         })
         await pdfGenerator(publicationInput, coversInput, pdfOutput)
         if (!fs.existsSync(pdfOutput)) {

@@ -1,4 +1,35 @@
 import escape from 'html-escape'
+import fs from 'node:fs'
+import path from 'node:path'
+
+/**
+ * Resolve the canvas-panel entrypoint script in the publication's assets directory,
+ * preferring the version-free `canvas-panel-web-components.js` and falling back to
+ * legacy versioned filenames (`canvas-panel-web-components-*.js`) for older books.
+ *
+ * @param  {String} inputDir
+ * @return {String}
+ */
+function resolveCanvasPanelScript (inputDir) {
+  const fallback = 'canvas-panel-web-components-1.0.68.js'
+  if (!inputDir) return fallback
+  const appJsDir = path.resolve(inputDir, '_assets', 'javascript', 'application')
+  try {
+    if (fs.existsSync(path.join(appJsDir, 'canvas-panel-web-components.js'))) {
+      return 'canvas-panel-web-components.js'
+    }
+    if (fs.existsSync(appJsDir)) {
+      const legacy = fs.readdirSync(appJsDir)
+        .filter((f) => /^canvas-panel-web-components-.*\.js$/.test(f))
+        .sort()
+        .pop()
+      if (legacy) return legacy
+    }
+  } catch {
+    // fall back to legacy default filename
+  }
+  return fallback
+}
 
 /**
  * Head Tag
@@ -15,7 +46,8 @@ export default function (eleventyConfig) {
   const twitterCard = eleventyConfig.getFilter('twitterCard')
   const pagefind = eleventyConfig.getFilter('pagefind')
 
-  const { application, publication } = eleventyConfig.globalData
+  const { application, directoryConfig, publication } = eleventyConfig.globalData
+  const canvasPanelScript = resolveCanvasPanelScript(directoryConfig?.inputDir)
 
   /**
    * @param  {Object} params The Whole Dang Data Object, from base.11ty.js
@@ -26,22 +58,27 @@ export default function (eleventyConfig) {
       title ? `${title} | ${publication.title}` : publication.title
     )
 
-    const description = publication.description.full || publication.description.one_line
+    const description = publication.description?.full || publication.description?.one_line || ''
 
-    const publisherLinks = publication.publisher
+    const publisherLinks = (publication.publisher || [])
       .filter(({ url }) => url)
       .map(({ url }) => `<link rel="publisher" href="${url}">`)
       .join('\n')
 
-    const contributorLinks = publication.contributor
+    const contributorLinks = (publication.contributor || [])
       .filter(({ url }) => url)
       .map(({ url }) => `<link rel="author" href="${url}">`)
       .join('\n')
 
-    const keywords = publication.subject
+    const keywords = (publication.subject || [])
       .filter(({ type }) => type === 'keyword')
       .map(({ name }) => name)
       .join(', ')
+
+    const repositoryUrl = publication.repository_url || publication.repositoryUrl
+    const versionHistoryLink = repositoryUrl
+      ? `<link rel="version-history" href="${repositoryUrl}">`
+      : ''
 
     return `
       <head>
@@ -58,9 +95,9 @@ export default function (eleventyConfig) {
         <meta name="keywords" content="${escape(keywords)}">
 
         <link rel="canonical" href="${canonicalURL}">
-        <link rel="version-history" href="${publication.repositoryUrl}">
+        ${versionHistoryLink}
 
-        <script src="/_assets/javascript/application/canvas-panel-web-components-1.0.68.js" type="module"></script>
+        <script src="/_assets/javascript/application/${canvasPanelScript}" type="module"></script>
 
         ${publisherLinks}
 

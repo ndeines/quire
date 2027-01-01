@@ -36,7 +36,9 @@ export default function (eleventyConfig) {
         logger.warn(`Unable to parse ${filePath}\nNo data extension is configured for '.${fileExt}' data files`)
       }
     } catch (error) {
-      logger.error(`Error parsing ${filePath} ${error}`)
+      const message = `Error parsing ${filePath}: ${error.message || error}`
+      logger.error(message)
+      throw new Error(message, { cause: error })
     }
   }
 }

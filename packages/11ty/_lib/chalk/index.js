@@ -23,7 +23,8 @@ export default function (prefix = '', loglevel = 2) {
    * @see https://github.com/pimterry/loglevel
    */
   const logger = log.getLogger(prefix)
-  logger.setLevel(loglevel, false)
+  const effectiveLevel = (loglevel === '' || loglevel === null || loglevel === undefined) ? 2 : loglevel
+  logger.setLevel(effectiveLevel, false)
 
   /**
    * chalk themes

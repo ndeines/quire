@@ -22,15 +22,21 @@ export default (eleventyConfig) => {
     contributor,
     copyright,
     description,
+    identifier,
     isbn,
     language,
     pub_date: pubDate,
+    publisher,
     publishers,
-    readingLine,
+    reading_line: readingLineSnake,
+    readingLine: readingLineCamel,
     subtitle,
-    title
-  } = eleventyConfig.globalData.publication
-  const { accessibilityMetadata } = eleventyConfig.globalData.config
+    title = ''
+  } = eleventyConfig.globalData.publication || {}
+  const resolvedIsbn = identifier?.isbn || isbn
+  const resolvedPublishers = publisher || publishers
+  const readingLine = readingLineSnake || readingLineCamel
+  const { accessibilityMetadata } = eleventyConfig.globalData.config || {}
 
   /**
    * Contributor name, filtered by type
@@ -59,7 +65,9 @@ export default (eleventyConfig) => {
     const epubDefaultImage = getFigureMedia('epub-default')
 
     // Use the internal path to align disk file paths correctly
-    const coverPath = promoFigure ? promoFigure.derivatives.full.paths.internal : epubDefaultImage.derivatives.full.paths.internal
+    const coverPath =
+      promoFigure?.derivatives?.full?.paths?.internal ||
+      epubDefaultImage?.derivatives?.full?.paths?.internal
     if (!coverPath) {
       logger.error('Epub requires a cover image defined in publication.promo_image or config.epub.defaultCoverImage.')
       return
@@ -75,8 +83,8 @@ export default (eleventyConfig) => {
    * @return {String}
    */
   const publisherNameAndLocations = () => {
-    if (!publishers) return
-    return publishers.map(({ location, name }) => {
+    if (!resolvedPublishers) return
+    return resolvedPublishers.map(({ location, name }) => {
       return location ? `${name}, ${location}` : `${name}`
     })
   }
@@ -94,16 +102,17 @@ export default (eleventyConfig) => {
    * Publication title, subtitle, and reading line
    */
   const pubTitle = () => {
-    const separator = title.match(/[.,:!?]$/) ? '' : ':'
+    const safeTitle = String(title || '')
+    const separator = safeTitle.match(/[.,:!?]$/) ? '' : ':'
     switch (true) {
       case !!subtitle && !!readingLine:
-        return `${title}${separator} ${subtitle} ${readingLine}`
+        return `${safeTitle}${separator} ${subtitle} ${readingLine}`
       case !!readingLine:
-        return `${title} (${readingLine})`
+        return `${safeTitle} (${readingLine})`
       case !!subtitle:
-        return `${title}${separator} ${subtitle}`
+        return `${safeTitle}${separator} ${subtitle}`
       default:
-        return title
+        return safeTitle
     }
   }
 
@@ -119,16 +128,18 @@ export default (eleventyConfig) => {
   }
 
   const coverUrl = cover()
-  resources.push({
-    url: coverUrl,
-    rel: 'cover-image'
-  })
+  if (coverUrl) {
+    resources.push({
+      url: coverUrl,
+      rel: 'cover-image'
+    })
+  }
   for (const asset of assets) {
     const item = { url: asset }
     resources.push(item)
   }
 
-  const { full, one_line: oneLine } = description
+  const { full, one_line: oneLine } = description || {}
   const publicationDescription = full
     ? removeHTML(full).replace(/\r?\n|\r/g, ' ')
     : oneLine
@@ -167,7 +178,7 @@ export default (eleventyConfig) => {
     creators: contributors('primary'),
     dateModified: pubDateWithoutMs,
     description: publicationDescription,
-    id: isbn,
+    id: resolvedIsbn,
     languages: language,
     publisher: publisherNameAndLocations(),
     readingOrder: readingOrder.sort(sortByKeys(['url'])),

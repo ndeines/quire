@@ -23,18 +23,18 @@ export default function (eleventyConfig) {
 
     return {
       id: context,
-      author: publicationContributors
+      author: (publicationContributors || [])
         .filter(({ type }) => type === 'primary')
         .map(citeName),
       'container-title': citePublicationSeries(),
-      editor: publicationContributors
+      editor: (publicationContributors || [])
         .filter(({ role }) => role === 'editor')
         .map(citeName),
       issued: pubDate && {
         'date-parts': [[new Date(pubDate).getFullYear()]]
       },
-      publisher: publishers[0].name,
-      'publisher-place': publishers[0].location,
+      publisher: publishers?.[0]?.name,
+      'publisher-place': publishers?.[0]?.location,
       title: `<em>${siteTitle()}</em>`,
       type: pubType === 'journal-periodical' ? 'article-journal' : 'book',
       URL: url

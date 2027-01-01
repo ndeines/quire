@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import fs from 'fs-extra'
 import path from 'node:path'
 import eleventySitemapPlugin from '@quasibit/eleventy-plugin-sitemap'
 
@@ -26,6 +26,7 @@ export default async function (eleventyConfig, collections) {
     const sitemap = await eleventyConfig.javascript.functions.renderTemplate('{% sitemap urls %}', 'liquid,md', { urls })
     const outputPath = path.join(publicDir || outputDir, 'sitemap.xml')
 
+    fs.ensureDirSync(path.dirname(outputPath))
     fs.writeFileSync(outputPath, sitemap)
   })
 }
