@@ -1,0 +1,208 @@
+import fs from 'fs-extra'
+import path from 'node:path'
+
+/**
+ * Generate a GitHub Actions workflow (`.github/workflows/deploy.yml`) that validates,
+ * builds, and publishes a Quire book to GitHub Pages automatically on push—replacing
+ * manual `git subtree` steps and supporting both `.quire-engine/` and legacy root projects.
+ *
+ * @param  {Object} [options]
+ * @param  {String} [options.branch='main']
+ * @param  {Boolean} [options.decoupled=true]
+ * @param  {String} [options.nodeVersion='22']
+ * @return {String}
+ */
+export function buildGitHubActionsWorkflow({
+  branch = 'main',
+  decoupled = true,
+  nodeVersion = '22'
+} = {}) {
+  const installStep = decoupled
+    ? [
+      '      - name: Install Quire engine dependencies',
+      '        run: |',
+      '          if [ -f .quire-engine/package-lock.json ]; then',
+      '            npm ci --prefix .quire-engine',
+      '          else',
+      '            npm install --prefix .quire-engine',
+      '          fi'
+    ].join('\n')
+    : [
+      '      - name: Install project dependencies',
+      '        run: |',
+      '          if [ -f package-lock.json ]; then',
+      '            npm ci',
+      '          else',
+      '            npm install',
+      '          fi'
+    ].join('\n')
+
+  return [
+    'name: Publish Quire Site to GitHub Pages',
+    '',
+    'on:',
+    '  push:',
+    `    branches: ["${branch}"]`,
+    '  workflow_dispatch:',
+    '',
+    'permissions:',
+    '  contents: read',
+    '  pages: write',
+    '  id-token: write',
+    '',
+    'concurrency:',
+    '  group: "pages"',
+    '  cancel-in-progress: false',
+    '',
+    'jobs:',
+    '  build:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: Checkout publication',
+    '        uses: actions/checkout@v4',
+    '',
+    '      - name: Setup Node.js',
+    '        uses: actions/setup-node@v4',
+    '        with:',
+    `          node-version: "${nodeVersion}"`,
+    '',
+    '      - name: Configure GitHub Pages',
+    '        uses: actions/configure-pages@v5',
+    '',
+    installStep,
+    '',
+    '      - name: Install Quire CLI (user-local)',
+    '        run: npm install --global @thegetty/quire-cli',
+    '',
+    '      - name: Validate publication YAML and frontmatter',
+    '        run: quire validate',
+    '',
+    '      - name: Build Quire site',
+    '        run: quire build',
+    '',
+    '      - name: Upload built site artifact',
+    '        uses: actions/upload-pages-artifact@v3',
+    '        with:',
+    '          path: ./_site',
+    '',
+    '  deploy:',
+    '    environment:',
+    '      name: github-pages',
+    '      url: ${{ steps.deployment.outputs.page_url }}',
+    '    runs-on: ubuntu-latest',
+    '    needs: build',
+    '    steps:',
+    '      - name: Deploy to GitHub Pages',
+    '        id: deployment',
+    '        uses: actions/deploy-pages@v4',
+    ''
+  ].join('\n')
+}
+
+/**
+ * Generate a `netlify.toml` configuration supporting both `.quire-engine/` and legacy root projects.
+ *
+ * @param  {Object} [options]
+ * @param  {Boolean} [options.decoupled=true]
+ * @param  {String} [options.nodeVersion='22']
+ * @return {String}
+ */
+export function buildNetlifyConfig({ decoupled = true, nodeVersion = '22' } = {}) {
+  const buildCommand = decoupled
+    ? 'npm install --prefix .quire-engine && npx --yes @thegetty/quire-cli build'
+    : 'npm install && npx --yes @thegetty/quire-cli build'
+
+  return [
+    '# Netlify configuration for Quire publication',
+    '[build]',
+    `  command = "${buildCommand}"`,
+    '  publish = "_site"',
+    '',
+    '[build.environment]',
+    `  NODE_VERSION = "${nodeVersion}"`,
+    ''
+  ].join('\n')
+}
+
+/**
+ * Generate a `.devcontainer/devcontainer.json` for one-click GitHub Codespaces / VS Code Dev Containers.
+ *
+ * @param  {Object} [options]
+ * @param  {Boolean} [options.decoupled=true]
+ * @return {String}
+ */
+export function buildDevcontainerConfig({ decoupled = true } = {}) {
+  const postCreateCommand = decoupled
+    ? 'npm install --global @thegetty/quire-cli && npm install --prefix .quire-engine && npx puppeteer browsers install chrome || true'
+    : 'npm install --global @thegetty/quire-cli && npm install && npx puppeteer browsers install chrome || true'
+
+  const config = {
+    name: 'Quire Digital Publication Studio',
+    image: 'mcr.microsoft.com/devcontainers/javascript-node:22-bookworm',
+    postCreateCommand,
+    forwardPorts: [4040, 8080],
+    portsAttributes: {
+      4040: {
+        label: 'Quire Studio',
+        onAutoForward: 'notify'
+      },
+      8080: {
+        label: 'Quire Preview',
+        onAutoForward: 'openBrowser'
+      }
+    },
+    customizations: {
+      vscode: {
+        extensions: [
+          'redhat.vscode-yaml',
+          'yzhang.markdown-all-in-one'
+        ],
+        settings: {
+          'files.autoSave': 'afterDelay',
+          'yaml.validate': true,
+          'yaml.format.enable': true
+        }
+      }
+    }
+  }
+
+  return `${JSON.stringify(config, null, 2)}\n`
+}
+
+/**
+ * Generate `.vscode/settings.json` with author-friendly defaults for editing Markdown & YAML.
+ *
+ * @return {String}
+ */
+export function buildVscodeSettings() {
+  const settings = {
+    'editor.wordWrap': 'on',
+    'files.autoSave': 'afterDelay',
+    'yaml.validate': true,
+    'files.exclude': {
+      '**/.11ty-vite': true,
+      '**/node_modules': true
+    }
+  }
+
+  return `${JSON.stringify(settings, null, 2)}\n`
+}
+
+/**
+ * Write a generated scaffold file safely without silently overwriting user customizations
+ * unless `force` is explicitly true.
+ *
+ * @param  {String} targetPath
+ * @param  {String} content
+ * @param  {Object} [options]
+ * @param  {Boolean} [options.force=false]
+ * @return {{ status: 'written'|'skipped', targetPath: String }}
+ */
+export function writeScaffoldFile(targetPath, content, { force = false } = {}) {
+  if (fs.existsSync(targetPath) && !force) {
+    return { status: 'skipped', targetPath }
+  }
+  fs.ensureDirSync(path.dirname(targetPath))
+  fs.writeFileSync(targetPath, content, 'utf8')
+  return { status: 'written', targetPath }
+}

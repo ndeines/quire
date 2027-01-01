@@ -184,7 +184,7 @@ export default class CreateCommand extends Command {
         chalk.bold('Next steps:'),
         cdStep,
         '',
-        chalk.dim('Tip: Run "quire doctor" to check your environment or "quire add page" to add content.')
+        chalk.dim('Tip: Run "quire studio" for a visual editor, "quire doctor" to check setup, or "quire deploy" for GitHub Pages.')
       ].join('\n')
 
       console.info(boxen(message, {

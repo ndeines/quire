@@ -136,9 +136,10 @@ export default (eleventyConfig) => {
   /**
    * Strip milliseconds from ISO date string (`.sss`)
    */
-  const pubDateWithoutMs = pubDate
-    .toISOString()
-    .replace(/\.\d{3}/, '')
+  const parsedPubDate = pubDate instanceof Date ? pubDate : new Date(pubDate)
+  const pubDateWithoutMs = Number.isNaN(parsedPubDate.getTime())
+    ? String(pubDate || '')
+    : parsedPubDate.toISOString().replace(/\.\d{3}/, '')
 
   /**
    * Accessibility metadata with defaults per EPUB accessibility standards

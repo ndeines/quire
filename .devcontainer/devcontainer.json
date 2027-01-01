@@ -1,0 +1,37 @@
+{
+  "name": "Quire Digital Publishing Sandbox",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "postCreateCommand": "npm install --no-package-lock && npm link --workspace=packages/cli",
+  "forwardPorts": [4040, 8080],
+  "portsAttributes": {
+    "4040": {
+      "label": "Quire Studio",
+      "onAutoForward": "notify"
+    },
+    "8080": {
+      "label": "Quire Preview",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "redhat.vscode-yaml",
+        "yzhang.markdown-all-in-one"
+      ],
+      "settings": {
+        "editor.wordWrap": "on",
+        "files.autoSave": "afterDelay",
+        "yaml.validate": true,
+        "yaml.schemas": {
+          "./packages/cli/schemas/publication.schema.json": ["**/content/_data/publication.yaml"],
+          "./packages/cli/schemas/config.schema.json": ["**/content/_data/config.yaml"],
+          "./packages/cli/schemas/objects.schema.json": ["**/content/_data/objects.yaml"],
+          "./packages/cli/schemas/figures.schema.json": ["**/content/_data/figures.yaml"],
+          "./packages/cli/schemas/theme.schema.json": ["**/content/_data/theme.yaml"],
+          "./packages/cli/schemas/outline.schema.json": ["**/content/_data/outline.yaml"]
+        }
+      }
+    }
+  }
+}

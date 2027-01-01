@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quire Studio</title>
+  <style>
+    :root {
+      --paper: #faf8f5;
+      --surface: #ffffff;
+      --sidebar: #1f1d1a;
+      --sidebar-ink: #f4f1ec;
+      --sidebar-muted: #a69f95;
+      --ink: #1e1c1a;
+      --muted: #666057;
+      --border: #e5dfd5;
+      --accent: #8c2d19;
+      --accent-hover: #6e2212;
+      --ok: #1f6f4a;
+      --ok-bg: #eaf6f0;
+      --err: #a4262c;
+      --err-bg: #fdf1f1;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      display: flex;
+      min-height: 100vh;
+    }
+    aside {
+      width: 248px;
+      background: var(--sidebar);
+      color: var(--sidebar-ink);
+      display: flex;
+      flex-direction: column;
+      padding: 1.5rem 1rem;
+      flex-shrink: 0;
+    }
+    .brand {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.35rem;
+      letter-spacing: 0.02em;
+      padding: 0 0.75rem 1rem;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      margin-bottom: 1rem;
+    }
+    .brand small {
+      display: block;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 0.75rem;
+      color: var(--sidebar-muted);
+      margin-top: 0.25rem;
+    }
+    nav { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; }
+    nav button {
+      background: transparent;
+      border: none;
+      color: var(--sidebar-ink);
+      text-align: left;
+      padding: 0.65rem 0.85rem;
+      border-radius: 7px;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    nav button:hover { background: rgba(255,255,255,0.08); }
+    nav button.active { background: var(--accent); font-weight: 600; }
+    .status-pill {
+      margin-top: 1rem;
+      padding: 0.75rem;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.06);
+      font-size: 0.8rem;
+      color: var(--sidebar-muted);
+      line-height: 1.45;
+    }
+    main {
+      flex: 1;
+      padding: 2rem 2.5rem;
+      max-width: 1120px;
+      overflow-y: auto;
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 600;
+      margin: 0 0 0.35rem;
+      font-size: 1.75rem;
+    }
+    .subtitle { color: var(--muted); margin: 0 0 1.75rem; font-size: 0.95rem; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .card h2 {
+      margin: 0 0 1rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+    }
+    .stat .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .stat .value { font-size: 1.5rem; font-weight: 700; margin-top: 0.35rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.9rem; }
+    label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.35rem; color: var(--ink); }
+    input[type="text"], input[type="url"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.92rem;
+      font-family: inherit;
+      background: #fff;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    .color-row { display: flex; gap: 0.5rem; align-items: center; }
+    .color-row input[type="color"] { width: 42px; height: 36px; border: 1px solid var(--border); border-radius: 6px; padding: 2px; cursor: pointer; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1.05rem;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn:hover { background: #f3efe8; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { background: var(--accent-hover); }
+    .btn.sm { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+    .outline-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+    .outline-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #fff;
+    }
+    .outline-item .path { font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--muted); }
+    .outline-item .title { font-weight: 600; flex: 1; }
+    .outline-item label { display: inline-flex; align-items: center; gap: 0.3rem; margin: 0; font-size: 0.8rem; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--border); }
+    th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .badge.ok { background: var(--ok-bg); color: var(--ok); }
+    .badge.err { background: var(--err-bg); color: var(--err); }
+    pre.log {
+      background: #1a1917;
+      color: #e7e2d9;
+      padding: 1rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+    iframe.preview-frame {
+      width: 100%;
+      height: 540px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+    #toast {
+      position: fixed;
+      right: 1.5rem;
+      bottom: 1.5rem;
+      padding: 0.75rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.16);
+      display: none;
+      z-index: 100;
+    }
+    #toast.ok { background: var(--ok); color: #fff; }
+    #toast.err { background: var(--err); color: #fff; }
+    @media (max-width: 820px) {
+      body { flex-direction: column; }
+      aside { width: 100%; }
+      main { padding: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      Quire Studio
+      <small id="sidebar-project">Loading project...</small>
+    </div>
+    <nav id="nav">
+      <button class="active" data-tab="overview">Overview</button>
+      <button data-tab="publication">Book Info</button>
+      <button data-tab="outline">Pages &amp; Outline</button>
+      <button data-tab="catalogue">Catalogue</button>
+      <button data-tab="theme">Design &amp; Print</button>
+      <button data-tab="preview">Preview &amp; Export</button>
+    </nav>
+    <div class="status-pill" id="sidebar-status">
+      Checking project health...
+    </div>
+  </aside>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section class="panel active" id="tab-overview">
+      <h1 id="ov-title">Publication Overview</h1>
+      <p class="subtitle">Every change here writes directly to your plain-text Markdown and YAML files inside <code>content/</code>.</p>
+      <div class="stats">
+        <div class="stat"><div class="label">Pages</div><div class="value" id="stat-pages">—</div></div>
+        <div class="stat"><div class="label">Artworks</div><div class="value" id="stat-artworks">—</div></div>
+        <div class="stat"><div class="label">Validation</div><div class="value" id="stat-valid">—</div></div>
+        <div class="stat"><div class="label">Engine</div><div class="value" style="font-size:1rem" id="stat-engine">—</div></div>
+      </div>
+
+      <div class="card">
+        <h2>Quick Actions</h2>
+        <div class="actions">
+          <button class="btn primary" id="btn-ov-build">Build Preview</button>
+          <button class="btn" id="btn-ov-validate">Validate YAML &amp; Images</button>
+          <button class="btn" id="btn-ov-export">Export Web &amp; EPUB</button>
+          <button class="btn" id="btn-ov-deploy">Set Up GitHub Pages + Codespaces</button>
+        </div>
+        <div id="validation-box" style="margin-top:1rem"></div>
+      </div>
+
+      <div class="card" id="activity-card" style="display:none">
+        <h2>Output Log</h2>
+        <pre class="log" id="activity-log"></pre>
+      </div>
+    </section>
+
+    <!-- BOOK INFO -->
+    <section class="panel" id="tab-publication">
+      <h1>Book Info</h1>
+      <p class="subtitle">Updates essential fields in <code>content/_data/publication.yaml</code> while preserving all advanced metadata.</p>
+      <form class="card" id="pub-form">
+        <div class="grid-2">
+          <div><label for="pub-title">Title</label><input id="pub-title" type="text" required /></div>
+          <div><label for="pub-subtitle">Subtitle</label><input id="pub-subtitle" type="text" /></div>
+          <div><label for="pub-url">Publication URL</label><input id="pub-url" type="url" required /></div>
+          <div><label for="pub-date">Publication Date (YYYY-MM-DD)</label><input id="pub-date" type="text" /></div>
+          <div><label for="pub-lang">Language Code</label><input id="pub-lang" type="text" placeholder="en" /></div>
+          <div></div>
+          <div><label for="pub-first">Primary Author First Name</label><input id="pub-first" type="text" /></div>
+          <div><label for="pub-last">Primary Author Last Name</label><input id="pub-last" type="text" /></div>
+        </div>
+        <div style="margin-top:1rem">
+          <label for="pub-desc">Full Description</label>
+          <textarea id="pub-desc"></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary">Save publication.yaml</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- PAGES & OUTLINE -->
+    <section class="panel" id="tab-outline">
+      <h1>Pages &amp; Outline</h1>
+      <p class="subtitle">Reorder chapters and control TOC/Menu visibility in one file (<code>content/_data/outline.yaml</code>), or edit any Markdown page.</p>
+
+      <div class="card">
+        <h2>Book Reading Order</h2>
+        <ul class="outline-list" id="outline-list"></ul>
+        <div class="actions">
+          <button class="btn primary" id="btn-save-outline">Save outline.yaml</button>
+        </div>
+      </div>
+
+      <div class="card" id="page-editor-card" style="display:none">
+        <h2>Editing <code id="editor-path"></code></h2>
+        <textarea id="editor-raw" style="min-height:240px;font-family:ui-monospace,monospace;font-size:0.86rem"></textarea>
+        <div class="actions">
+          <button class="btn primary" id="btn-save-page">Save Page</button>
+          <button class="btn" id="btn-close-editor">Close</button>
+        </div>
+      </div>
+
+      <form class="card" id="add-page-form">
+        <h2>Add a New Page</h2>
+        <div class="grid-3">
+          <div><label for="new-page-title">Title</label><input id="new-page-title" type="text" required placeholder="Introduction" /></div>
+          <div>
+            <label for="new-page-layout">Layout</label>
+            <select id="new-page-layout">
+              <option value="essay">essay</option>
+              <option value="page">page</option>
+              <option value="entry">entry</option>
+              <option value="bibliography">bibliography</option>
+            </select>
+          </div>
+          <div><label for="new-page-section">Subfolder (optional)</label><input id="new-page-section" type="text" placeholder="essays" /></div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary">Create Page</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- CATALOGUE -->
+    <section class="panel" id="tab-catalogue">
+      <h1>Exhibition Catalogue</h1>
+      <p class="subtitle">Artwork records synced across <code>objects.yaml</code>, <code>figures.yaml</code>, and <code>content/catalogue/</code>.</p>
+      <div class="card">
+        <h2>Current Artworks</h2>
+        <table>
+          <thead><tr><th>ID</th><th>Title</th><th>Artist</th><th>Year</th><th>Medium</th></tr></thead>
+          <tbody id="objects-tbody"></tbody>
+        </table>
+      </div>
+      <form class="card" id="add-artwork-form">
+        <h2>Add Artwork Entry</h2>
+        <div class="grid-3">
+          <div><label for="art-title">Artwork Title</label><input id="art-title" type="text" required placeholder="Bronze Study" /></div>
+          <div><label for="art-artist">Artist</label><input id="art-artist" type="text" placeholder="Auguste Rodin" /></div>
+          <div><label for="art-year">Year</label><input id="art-year" type="text" placeholder="1889" /></div>
+          <div><label for="art-medium">Medium</label><input id="art-medium" type="text" placeholder="Bronze" /></div>
+          <div><label for="art-dimensions">Dimensions</label><input id="art-dimensions" type="text" placeholder="45 × 30 cm" /></div>
+          <div><label for="art-location">Location / Collection</label><input id="art-location" type="text" placeholder="Museum Collection" /></div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary">Add Artwork</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- DESIGN & PRINT -->
+    <section class="panel" id="tab-theme">
+      <h1>Design &amp; Print</h1>
+      <p class="subtitle">Upgrade-safe visual and print settings written to <code>content/_data/theme.yaml</code> (zero SCSS editing needed).</p>
+      <form class="card" id="theme-form">
+        <h2>Colors</h2>
+        <div class="grid-3">
+          <div><label>Accent</label><div class="color-row"><input type="color" data-color-for="th-accent" value="#8c2d19" /><input id="th-accent" type="text" placeholder="#8c2d19" /></div></div>
+          <div><label>Page Background</label><div class="color-row"><input type="color" data-color-for="th-bg" value="#ffffff" /><input id="th-bg" type="text" placeholder="#ffffff" /></div></div>
+          <div><label>Secondary Background</label><div class="color-row"><input type="color" data-color-for="th-bg2" value="#f7f5f2" /><input id="th-bg2" type="text" placeholder="#f7f5f2" /></div></div>
+          <div><label>Body Text</label><div class="color-row"><input type="color" data-color-for="th-text" value="#222222" /><input id="th-text" type="text" placeholder="#222222" /></div></div>
+          <div><label>Navbar Background</label><div class="color-row"><input type="color" data-color-for="th-nav" value="#ffffff" /><input id="th-nav" type="text" placeholder="#ffffff" /></div></div>
+          <div><label>Navbar Text</label><div class="color-row"><input type="color" data-color-for="th-nav-text" value="#222222" /><input id="th-nav-text" type="text" placeholder="#222222" /></div></div>
+          <div><label>Cover Gradient Start</label><div class="color-row"><input type="color" data-color-for="th-c1" value="#203647" /><input id="th-c1" type="text" placeholder="#203647" /></div></div>
+          <div><label>Cover Gradient End</label><div class="color-row"><input type="color" data-color-for="th-c2" value="#4d6d82" /><input id="th-c2" type="text" placeholder="#4d6d82" /></div></div>
+        </div>
+
+        <h2 style="margin-top:1.5rem">Typography &amp; Reading Width</h2>
+        <div class="grid-2">
+          <div><label for="th-gfonts">Google Fonts Stylesheet URL</label><input id="th-gfonts" type="url" placeholder="https://fonts.googleapis.com/css2?family=Lora&display=swap" /></div>
+          <div><label for="th-width">Content Max Width</label><input id="th-width" type="text" placeholder="760px" /></div>
+          <div><label for="th-body-font">Body Font Family</label><input id="th-body-font" type="text" placeholder="'Source Sans 3', sans-serif" /></div>
+          <div><label for="th-head-font">Heading Font Family</label><input id="th-head-font" type="text" placeholder="'Cormorant Garamond', serif" /></div>
+          <div><label for="th-font-size">Base Font Size</label><input id="th-font-size" type="text" placeholder="17px" /></div>
+          <div><label for="th-line-height">Line Height</label><input id="th-line-height" type="text" placeholder="1.65" /></div>
+        </div>
+
+        <h2 style="margin-top:1.5rem">Print / PDF Trim &amp; Margins</h2>
+        <div class="grid-3">
+          <div><label for="th-p-w">Page Width</label><input id="th-p-w" type="text" placeholder="8.5in" /></div>
+          <div><label for="th-p-h">Page Height</label><input id="th-p-h" type="text" placeholder="11in" /></div>
+          <div><label for="th-p-bleed">Bleed</label><input id="th-p-bleed" type="text" placeholder="0.125in" /></div>
+          <div>
+            <label for="th-p-marks">Crop Marks</label>
+            <select id="th-p-marks">
+              <option value="">(default)</option>
+              <option value="none">none</option>
+              <option value="crop">crop</option>
+              <option value="cross">cross</option>
+              <option value="crop cross">crop cross</option>
+            </select>
+          </div>
+          <div><label for="th-p-top">Top Margin</label><input id="th-p-top" type="text" placeholder="0.75in" /></div>
+          <div><label for="th-p-bot">Bottom Margin</label><input id="th-p-bot" type="text" placeholder="0.875in" /></div>
+          <div><label for="th-p-in">Inner (Gutter) Margin</label><input id="th-p-in" type="text" placeholder="1in" /></div>
+          <div><label for="th-p-out">Outer Margin</label><input id="th-p-out" type="text" placeholder="0.75in" /></div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn primary">Save theme.yaml</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- PREVIEW & EXPORT -->
+    <section class="panel" id="tab-preview">
+      <h1>Preview &amp; Export</h1>
+      <p class="subtitle">Rebuild your publication, inspect it live, and download multi-format outputs.</p>
+      <div class="card">
+        <div class="actions" style="margin-top:0;margin-bottom:1rem">
+          <button class="btn primary" id="btn-prev-build">Rebuild &amp; Refresh Preview</button>
+          <a class="btn" href="/preview/" target="_blank" rel="noopener">Open Preview in New Tab</a>
+          <button class="btn" id="btn-prev-export">Export Web &amp; EPUB</button>
+        </div>
+        <div id="export-artifacts" style="margin-bottom:1rem"></div>
+        <iframe class="preview-frame" id="preview-frame" src="/preview/" title="Quire Publication Preview"></iframe>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id)
+    let outlineState = []
+
+    function toast(message, ok = true) {
+      const el = $('toast')
+      el.textContent = message
+      el.className = ok ? 'ok' : 'err'
+      el.style.display = 'block'
+      clearTimeout(toast._t)
+      toast._t = setTimeout(() => { el.style.display = 'none' }, 3600)
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || data.output || `Request failed (${res.status})`)
+      return data
+    }
+
+    // Tab switching
+    $('nav').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-tab]')
+      if (!btn) return
+      document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('active', b === btn))
+      document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${btn.dataset.tab}`))
+    })
+
+    // Sync color pickers with text fields
+    document.querySelectorAll('input[data-color-for]').forEach((picker) => {
+      const target = $(picker.dataset.colorFor)
+      picker.addEventListener('input', () => { target.value = picker.value })
+      target.addEventListener('input', () => {
+        if (/^#[0-9a-f]{6}$/i.test(target.value.trim())) picker.value = target.value.trim()
+      })
+    })
+
+    async function loadStatus() {
+      const s = await api('/api/status')
+      $('sidebar-project').textContent = s.projectName
+      $('ov-title').textContent = s.projectName
+      $('stat-pages').textContent = s.pageCount
+      $('stat-artworks').textContent = s.artworkCount
+      $('stat-engine').textContent = s.engineLayout
+      $('stat-valid').innerHTML = s.validation.ok
+        ? '<span class="badge ok">Valid</span>'
+        : `<span class="badge err">${s.validation.errors.length} issue(s)</span>`
+      $('sidebar-status').innerHTML =
+        `Engine: <strong>${s.engineVersion}</strong><br>` +
+        `Layout: ${s.engineLayout}<br>` +
+        `Status: ${s.validation.ok ? 'Valid' : s.validation.errors.length + ' error(s)'}`
+      renderValidation(s.validation)
+    }
+
+    function renderValidation(v) {
+      const box = $('validation-box')
+      if (v.ok) {
+        box.innerHTML = '<span class="badge ok">All YAML files, images, outline paths, and frontmatter are valid.</span>'
+      } else {
+        box.innerHTML = '<div class="badge err" style="margin-bottom:0.5rem">Validation issues found</div>' +
+          '<pre class="log">' + v.errors.map((e) => e.replace(/</g, '&lt;')).join('\n\n') + '</pre>'
+      }
+    }
+
+    async function loadPublication() {
+      const { publication: p } = await api('/api/publication')
+      $('pub-title').value = p.title || ''
+      $('pub-subtitle').value = p.subtitle || ''
+      $('pub-url').value = p.url || 'http://localhost:8080'
+      $('pub-date').value = p.pub_date ? String(p.pub_date).slice(0, 10) : ''
+      $('pub-lang').value = p.language || 'en'
+      $('pub-desc').value = p.description?.full || ''
+      const primary = Array.isArray(p.contributor) && p.contributor[0] ? p.contributor[0] : {}
+      $('pub-first').value = primary.first_name || ''
+      $('pub-last').value = primary.last_name || ''
+    }
+
+    async function loadTheme() {
+      const { theme: t } = await api('/api/theme')
+      const setVal = (id, val) => {
+        $(id).value = val ?? ''
+        const picker = document.querySelector(`input[data-color-for="${id}"]`)
+        if (picker && typeof val === 'string' && /^#[0-9a-f]{6}$/i.test(val.trim())) {
+          picker.value = val.trim()
+        }
+      }
+      setVal('th-accent', t.colors?.accent)
+      setVal('th-bg', t.colors?.background)
+      setVal('th-bg2', t.colors?.secondary_background)
+      setVal('th-text', t.colors?.text)
+      setVal('th-nav', t.colors?.navbar)
+      setVal('th-nav-text', t.colors?.navbar_text)
+      setVal('th-c1', t.colors?.cover_start)
+      setVal('th-c2', t.colors?.cover_end)
+      setVal('th-gfonts', t.typography?.google_fonts_url)
+      setVal('th-body-font', t.typography?.body_font)
+      setVal('th-head-font', t.typography?.heading_font)
+      setVal('th-font-size', t.typography?.base_font_size)
+      setVal('th-line-height', t.typography?.line_height)
+      setVal('th-width', t.layout?.content_max_width)
+      setVal('th-p-w', t.print?.width)
+      setVal('th-p-h', t.print?.height)
+      setVal('th-p-bleed', t.print?.bleed)
+      setVal('th-p-marks', t.print?.crop_marks)
+      setVal('th-p-top', t.print?.top_margin)
+      setVal('th-p-bot', t.print?.bottom_margin)
+      setVal('th-p-in', t.print?.inner_margin)
+      setVal('th-p-out', t.print?.outer_margin)
+    }
+
+    function renderOutline() {
+      const list = $('outline-list')
+      list.innerHTML = ''
+      outlineState.forEach((item, idx) => {
+        const li = document.createElement('li')
+        li.className = 'outline-item'
+        li.innerHTML = `
+          <span class="title">${item.title.replace(/</g, '&lt;')}</span>
+          <span class="path">${item.path}</span>
+          <label><input type="checkbox" ${item.toc ? 'checked' : ''} data-flag="toc" data-idx="${idx}"> TOC</label>
+          <label><input type="checkbox" ${item.menu ? 'checked' : ''} data-flag="menu" data-idx="${idx}"> Menu</label>
+          <button type="button" class="btn sm" data-move="-1" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" class="btn sm" data-move="1" data-idx="${idx}" ${idx === outlineState.length - 1 ? 'disabled' : ''}>↓</button>
+          <button type="button" class="btn sm" data-edit="${item.path}">Edit</button>
+        `
+        list.appendChild(li)
+      })
+    }
+
+    async function loadOutline() {
+      const data = await api('/api/outline')
+      outlineState = data.pages || []
+      renderOutline()
+    }
+
+    $('outline-list').addEventListener('click', async (e) => {
+      const moveBtn = e.target.closest('button[data-move]')
+      if (moveBtn) {
+        const idx = Number(moveBtn.dataset.idx)
+        const next = idx + Number(moveBtn.dataset.move)
+        if (next >= 0 && next < outlineState.length) {
+          const [moved] = outlineState.splice(idx, 1)
+          outlineState.splice(next, 0, moved)
+          renderOutline()
+        }
+        return
+      }
+      const editBtn = e.target.closest('button[data-edit]')
+      if (editBtn) {
+        try {
+          const data = await api(`/api/page?path=${encodeURIComponent(editBtn.dataset.edit)}`)
+          $('editor-path').textContent = data.path
+          $('editor-raw').value = data.raw
+          $('page-editor-card').style.display = 'block'
+        } catch (err) {
+          toast(err.message, false)
+        }
+      }
+    })
+
+    $('outline-list').addEventListener('change', (e) => {
+      const cb = e.target.closest('input[data-flag]')
+      if (!cb) return
+      outlineState[Number(cb.dataset.idx)][cb.dataset.flag] = cb.checked
+    })
+
+    async function loadObjects() {
+      const { object_list: items } = await api('/api/objects')
+      const tbody = $('objects-tbody')
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">No artworks yet. Add your first artwork below.</td></tr>'
+        return
+      }
+      tbody.innerHTML = items.map((o) => `
+        <tr>
+          <td>${String(o.id ?? '').replace(/</g, '&lt;')}</td>
+          <td><strong>${String(o.title ?? '').replace(/</g, '&lt;')}</strong></td>
+          <td>${String(o.artist ?? '').replace(/</g, '&lt;')}</td>
+          <td>${String(o.year ?? '').replace(/</g, '&lt;')}</td>
+          <td>${String(o.medium ?? '').replace(/</g, '&lt;')}</td>
+        </tr>
+      `).join('')
+    }
+
+    $('pub-form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      try {
+        await api('/api/publication', {
+          method: 'PUT',
+          body: JSON.stringify({
+            title: $('pub-title').value,
+            subtitle: $('pub-subtitle').value,
+            url: $('pub-url').value,
+            pub_date: $('pub-date').value,
+            language: $('pub-lang').value,
+            description_full: $('pub-desc').value,
+            primary_author_first: $('pub-first').value,
+            primary_author_last: $('pub-last').value
+          })
+        })
+        toast('Saved content/_data/publication.yaml')
+        loadStatus()
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+
+    $('theme-form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      const lineHeightRaw = $('th-line-height').value.trim()
+      const lineHeight = lineHeightRaw && !Number.isNaN(Number(lineHeightRaw)) ? Number(lineHeightRaw) : lineHeightRaw
+      try {
+        await api('/api/theme', {
+          method: 'PUT',
+          body: JSON.stringify({
+            theme: {
+              colors: {
+                accent: $('th-accent').value,
+                background: $('th-bg').value,
+                secondary_background: $('th-bg2').value,
+                text: $('th-text').value,
+                navbar: $('th-nav').value,
+                navbar_text: $('th-nav-text').value,
+                cover_start: $('th-c1').value,
+                cover_end: $('th-c2').value
+              },
+              typography: {
+                google_fonts_url: $('th-gfonts').value,
+                body_font: $('th-body-font').value,
+                heading_font: $('th-head-font').value,
+                base_font_size: $('th-font-size').value,
+                line_height: lineHeight
+              },
+              layout: {
+                content_max_width: $('th-width').value
+              },
+              print: {
+                width: $('th-p-w').value,
+                height: $('th-p-h').value,
+                bleed: $('th-p-bleed').value,
+                crop_marks: $('th-p-marks').value,
+                top_margin: $('th-p-top').value,
+                bottom_margin: $('th-p-bot').value,
+                inner_margin: $('th-p-in').value,
+                outer_margin: $('th-p-out').value
+              }
+            }
+          })
+        })
+        toast('Saved content/_data/theme.yaml')
+        loadStatus()
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+
+    $('btn-save-outline').addEventListener('click', async () => {
+      try {
+        await api('/api/outline', {
+          method: 'PUT',
+          body: JSON.stringify({ pages: outlineState })
+        })
+        toast('Saved content/_data/outline.yaml')
+        loadStatus()
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+
+    $('btn-save-page').addEventListener('click', async () => {
+      try {
+        await api('/api/page', {
+          method: 'PUT',
+          body: JSON.stringify({ path: $('editor-path').textContent, raw: $('editor-raw').value })
+        })
+        toast('Saved ' + $('editor-path').textContent)
+        loadOutline()
+        loadStatus()
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+    $('btn-close-editor').addEventListener('click', () => { $('page-editor-card').style.display = 'none' })
+
+    $('add-page-form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      try {
+        const res = await api('/api/pages', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: $('new-page-title').value,
+            layout: $('new-page-layout').value,
+            section: $('new-page-section').value
+          })
+        })
+        $('new-page-title').value = ''
+        $('new-page-section').value = ''
+        toast('Created ' + res.created.relativePath)
+        await Promise.all([loadOutline(), loadStatus()])
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+
+    $('add-artwork-form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      try {
+        const res = await api('/api/objects', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: $('art-title').value,
+            artist: $('art-artist').value,
+            year: $('art-year').value,
+            medium: $('art-medium').value,
+            dimensions: $('art-dimensions').value,
+            location: $('art-location').value
+          })
+        })
+        $('add-artwork-form').reset()
+        toast(`Added artwork #${res.created.id} (${res.created.entryRelativePath})`)
+        await Promise.all([loadObjects(), loadOutline(), loadStatus()])
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+
+    async function runBuild() {
+      toast('Building publication...')
+      $('activity-card').style.display = 'block'
+      $('activity-log').textContent = 'Running quire build...'
+      try {
+        const res = await api('/api/build', { method: 'POST' })
+        $('activity-log').textContent = res.output || 'Build finished cleanly.'
+        $('preview-frame').src = `/preview/?t=${Date.now()}`
+        toast(`Build complete in ${(res.durationMs / 1000).toFixed(1)}s`)
+        loadStatus()
+      } catch (err) {
+        $('activity-log').textContent = err.message
+        toast('Build failed — check Output Log', false)
+      }
+    }
+
+    async function runExport() {
+      toast('Exporting Web & EPUB...')
+      $('activity-card').style.display = 'block'
+      $('activity-log').textContent = 'Running quire export --formats web,epub...'
+      try {
+        const res = await api('/api/export', { method: 'POST', body: JSON.stringify({ formats: 'web,epub' }) })
+        $('activity-log').textContent = res.output || 'Export complete.'
+        $('preview-frame').src = `/preview/?t=${Date.now()}`
+        if (res.artifacts && res.artifacts.length) {
+          $('export-artifacts').innerHTML = '<strong>Downloads:</strong> ' + res.artifacts
+            .map((a) => `<a class="btn sm" href="${a.url}" download>${a.name} (${Math.round(a.sizeBytes / 1024)} KB)</a>`)
+            .join(' ')
+        }
+        toast('Export complete!')
+        loadStatus()
+      } catch (err) {
+        $('activity-log').textContent = err.message
+        toast('Export failed — check Output Log', false)
+      }
+    }
+
+    $('btn-ov-build').addEventListener('click', runBuild)
+    $('btn-prev-build').addEventListener('click', runBuild)
+    $('btn-ov-export').addEventListener('click', runExport)
+    $('btn-prev-export').addEventListener('click', runExport)
+    $('btn-ov-validate').addEventListener('click', async () => {
+      const v = await api('/api/validate', { method: 'POST' })
+      renderValidation(v)
+      toast(v.ok ? 'Validation passed!' : `Found ${v.errors.length} validation issue(s)`, v.ok)
+      loadStatus()
+    })
+    $('btn-ov-deploy').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/deploy', {
+          method: 'POST',
+          body: JSON.stringify({ githubPages: true, devcontainer: true })
+        })
+        const summary = res.files.map((f) => `${f.path} (${f.status})`).join(', ')
+        toast('Publishing & sandbox files ready: ' + summary)
+      } catch (err) {
+        toast(err.message, false)
+      }
+    })
+
+    Promise.all([loadStatus(), loadPublication(), loadTheme(), loadOutline(), loadObjects()])
+      .catch((err) => toast(err.message, false))
+  </script>
+</body>
+</html>
