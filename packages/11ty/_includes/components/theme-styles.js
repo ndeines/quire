@@ -92,7 +92,7 @@ export function buildThemeCss (theme, { includeFontImport = false } = {}) {
   if (background) {
     rootVars.push(`--quire-background-color: ${background};`)
     rules.push(
-      `@media screen { .quire .quire-page__content, .quire .quire-page__content .container { background-color: ${background}; } }`
+      `@media screen { .quire .quire-page__content, .quire .quire-page__content .container, .quire .quire-page__content .container .content { background-color: ${background}; } }`
     )
   }
 

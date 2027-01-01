@@ -27,6 +27,7 @@ export default class AddCommand extends Command {
       [ '[title]', 'title for the new page or artwork' ],
     ],
     options: [
+      [ '--title <title>', 'title for the new page or artwork' ],
       [ '--layout <layout>', 'page layout (page, essay, splash)', 'page' ],
       [ '--section <dir>', 'optional subfolder under content/' ],
       [ '--order <number>', 'explicit page order number' ],
@@ -49,16 +50,17 @@ export default class AddCommand extends Command {
   }
 
   async action(type, title, options = {}) {
+    const resolvedTitle = title || options.title
     if (options.debug) {
-      console.debug('[CLI] Command \'%s\' called with type=%s title=%s options=%o', this.name(), type, title, options)
+      console.debug('[CLI] Command \'%s\' called with type=%s title=%s options=%o', this.name(), type, resolvedTitle, options)
     }
 
     const isInteractive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
 
     try {
       if (type === 'page') {
-        let params = { ...options, title }
-        if (isInteractive && !title) {
+        let params = { ...options, title: resolvedTitle }
+        if (isInteractive && !resolvedTitle) {
           const answers = await inquirer.prompt([
             {
               message: 'Page title:',
@@ -101,12 +103,12 @@ export default class AddCommand extends Command {
           imagePath: options.image,
           location: options.location,
           medium: options.medium,
-          title,
+          title: resolvedTitle,
           year: options.year,
           zoom: options.zoom
         }
 
-        if (isInteractive && !title) {
+        if (isInteractive && !resolvedTitle) {
           const answers = await inquirer.prompt([
             {
               message: 'Artwork title:',

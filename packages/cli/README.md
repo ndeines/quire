@@ -1,26 +1,51 @@
 ## Quire CLI
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/thegetty/quire/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/thegetty/quire/tree/main)
 
-The `quire-cli` implements the [command pattern](https://en.wikipedia.org/wiki/Command_pattern) to receive input from a user and delegate command behavoir to modules for the services, such as `git` and `11ty`, involved in working on Quire publications.
+The Quire CLI helps authors, editors, curators, and designers create, preview, validate, and publish multi-format digital books (Web, Print PDF, and EPUB) from plain-text Markdown and YAML files.
 
-### Installing the CLI
+### Installing the CLI (No Admin Rights Required)
 
-The `quire-cli` can be installed as a global npm module as follows
+#### macOS & Linux (no `sudo` required)
+
+If your machine restricts global npm installs, configure a user-local npm directory once—never use `sudo chown`:
 
 ```sh
-npm install quire-cli --global
+mkdir -p ~/.npm-global
+npm config set prefix '~/.npm-global'
+export PATH="$HOME/.npm-global/bin:$PATH"
+npm install --global @thegetty/quire-cli
 ```
 
-Installing the `quire-cli` as a _local package dependency_ requires additional npm command flags to support patching package dependencies as follows,
+If you have cloned this repository, you can also run `bash scripts/install-quire.sh`.
 
-```sh
-npm install quire-cli --install-strategy=nested
+#### Windows PowerShell (no Administrator elevation required)
+
+Enable user-scoped script execution (`CurrentUser` only—no Admin PowerShell needed) and install:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+npm install --global @thegetty/quire-cli
 ```
 
-### Using the CLI
+Once `RemoteSigned` is enabled for `CurrentUser`, you can also run `.\scripts\install-quire.ps1` from a local clone.
 
-`npx` supports executing npm package binaries even when they are not yet installed and will download the package into a cache if it does not find either a locally or globally installed version. Simply run
+### Quickstart
 
 ```sh
-npx quire-cli --help
+quire doctor             # Check Node, Git, PDF renderer, and project health
+quire new                # Guided setup wizard (clean .quire-engine/ workspace)
+quire studio             # Launch local visual companion in your browser
+quire preview            # Live-reloading local preview
+quire validate           # Check YAML, frontmatter, images, and outline.yaml
+quire export             # Build web, PDF, and EPUB in one command
+quire update             # Safely upgrade .quire-engine/ without touching content/
+quire deploy             # Generate GitHub Pages Actions workflow or Codespaces devcontainer
+```
+
+### Using the CLI without Installing
+
+`npx` supports executing npm package binaries even when they are not yet installed:
+
+```sh
+npx @thegetty/quire-cli --help
 ```
