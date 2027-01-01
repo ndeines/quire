@@ -55,6 +55,11 @@ export default class ImageProcessor {
 
     if (this.debugLog) logger.debug(`processing inputPath: ${inputPath}`)
 
+    if (!iiifEndpoint && !fs.existsSync(inputPath)) {
+      errors.push(`Source image not found at "${inputPath}"`)
+      return { errors, metadata: {} }
+    }
+
     const metadata = {}
     if (transformations) {
       /**

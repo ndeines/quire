@@ -30,6 +30,7 @@ export default function (eleventyConfig, { directoryConfig, publication }) {
       },
       build: {
         assetsDir: '_assets',
+        chunkSizeWarningLimit: 1500,
         emptyOutDir: process.env.ELEVENTY_ENV !== 'production',
         manifest: true,
         mode: 'production',

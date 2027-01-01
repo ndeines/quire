@@ -60,7 +60,7 @@ const getFilterNamesFromObjectData = (objects) => {
 }
 
 const sortByValueWithLocaleCompare = (a, b) => {
-  return a.value.localeCompare(b.value)
+  return String(a.value).localeCompare(String(b.value), undefined, { numeric: true })
 };
 
 const getUniqueOptionsFromObjectData = (objects, fieldName) =>

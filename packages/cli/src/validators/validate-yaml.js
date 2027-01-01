@@ -1,38 +1,47 @@
+import {
+  checkForDuplicateIds,
+  formatYamlParseError,
+  getSchemaForDocument,
+  validateImagePaths
+} from './utils.js'
 import Ajv from 'ajv'
-import addFormats from 'ajv-formats'
-import { validateImagePaths ,getSchemaForDocument, checkForDuplicateIds } from './utils.js'
+import YamlParseError from '../errors/validation/yaml-parse-error.js'
 import YamlValidationError from '../errors/validation/yaml-validation-error.js'
-import fs from 'fs'
+import addFormats from 'ajv-formats'
+import fs from 'node:fs'
 import yaml from 'js-yaml'
 
-export default function yamlValidation(file) {
-
+export default function yamlValidation(file, rootDir) {
   const fileContent = fs.readFileSync(file, 'utf8')
 
   let doc
   try {
     doc = yaml.load(fileContent)
   } catch (error) {
-    const message = `Error in ${file}: ${error.reason} at line ${error.mark.line} column ${error.mark.column}`
-    throw new YamlValidationError(file, `${message}`)
+    const message = formatYamlParseError(file, fileContent, error)
+    throw new YamlParseError(file, message)
   }
 
   const schema = getSchemaForDocument(file)
-  if(!schema){ return } 
+  if (!schema) {
+    return doc
+  }
 
-  const ajv = new Ajv({allErrors:true})
+  const ajv = new Ajv({ allErrors: true, allowUnionTypes: true })
   addFormats(ajv)
   const validate = ajv.compile(schema)
   const valid = validate(doc)
-  if(!valid) {
+  if (!valid) {
     const messages = validate.errors
-      .map(err => `${err.instancePath || '(root)'} ${err.message}`)
+      .map((err) => `${err.instancePath || '(root)'} ${err.message}`)
       .join('\n')
 
     const fullMessage = `Error in ${file}:\n${messages}`
     throw new YamlValidationError(file, fullMessage)
   }
 
-  validateImagePaths(doc)
+  validateImagePaths(doc, file, rootDir)
   checkForDuplicateIds(doc, file)
+
+  return doc
 }

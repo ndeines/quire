@@ -51,18 +51,22 @@ export default function (eleventyConfig) {
     let contributorList = contributors
       .map((c) => {
         const data = getContributor(c)
+        if (!data || typeof data !== 'object') return null
+
+        const entry = { ...data }
         if (c.pages) {
-          data.pages = c.pages
+          entry.pages = c.pages
         } else {
-          data.pages = []
+          entry.pages = []
         }
 
         if (c.sort_as) {
-          data.sort_as = c.sort_as
+          entry.sort_as = c.sort_as
         }
 
-        return data
+        return entry
       })
+      .filter(Boolean)
       .filter((item) => (type || role) && type !== 'all'
         ? (type && item.type === type) || (role && item.role === role)
         : item

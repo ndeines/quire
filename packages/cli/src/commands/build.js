@@ -47,10 +47,10 @@ export default class BuildCommand extends Command {
     }
 
     if (options['11ty'] === 'cli') {
-      console.debug('[CLI] running eleventy using lib/11ty cli')
+      if (options.debug) console.debug('[CLI] running eleventy using lib/11ty cli')
       await cli.build(options)
     } else {
-      console.debug('[CLI] running eleventy using lib/11ty api')
+      if (options.debug) console.debug('[CLI] running eleventy using lib/11ty api')
       await api.build(options)
     }
   }

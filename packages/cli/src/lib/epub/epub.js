@@ -1,5 +1,6 @@
 import { ManifestToEpub } from 'epubjs-cli'
 import fs from 'fs-extra'
+import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /**
@@ -7,21 +8,21 @@ import { pathToFileURL } from 'node:url'
  * @see https://github.com/futurepress/epubjs-cli
  */
 export default async (input, output, options = {}) => {
-  try {
+  const manifestPath = path.join(input, 'manifest.json')
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`EPUB manifest not found at ${manifestPath}. Run "quire build" first.`)
+  }
+
+  if (options.debug) {
     console.info(`[CLI:lib/epub/epubjs] Generating ePub from ${input}`)
+  }
 
-    const url = pathToFileURL(`${input}/manifest.json`).toString()
+  const url = pathToFileURL(manifestPath).toString()
+  const epub = await new ManifestToEpub(url)
+  const file = await epub.save()
 
-    const epub = await new ManifestToEpub(url)
-      .catch((error) => console.error(error))
-
-    const file = await epub.save()
-      .catch((error) => console.error(error))
-
-    if (file && output) {
-      fs.writeFile(output, file, (error) => { if (error) throw error })
-    }
-  } catch (ERR_FILE_NOT_FOUND) {
-    console.error(`[CLI:lib/epub/epubjs] file not found ${input}`)
+  if (file && output) {
+    fs.ensureDirSync(path.dirname(output))
+    await fs.promises.writeFile(output, file)
   }
 }

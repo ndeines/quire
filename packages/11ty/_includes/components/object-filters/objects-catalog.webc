@@ -172,10 +172,10 @@ window.customElements.define('objects-catalog', class extends HTMLElement {
     this.filteredObjects = this.objects.filter(({ objectData }) => {
       return Object.entries(this.appliedFilters).every(([key, value]) => {
         if (!value) return true;
-        if (!objectData[key]) return false;
+        if (objectData[key] === undefined || objectData[key] === null) return false;
         return !Array.isArray(objectData[key])
-          ? objectData[key].toString() === this.appliedFilters[key]
-          : objectData[key].includes(this.appliedFilters[key]);
+          ? objectData[key].toString() === String(this.appliedFilters[key])
+          : objectData[key].map(String).includes(String(this.appliedFilters[key]));
       });
     });
     this.updateUI();
@@ -204,7 +204,8 @@ window.customElements.define('objects-catalog', class extends HTMLElement {
         this.appliedFilters[key] = decodedValue;
         this.filterSelectElements.forEach((element) => {
           if (element.dataset.controlName === key) {
-            element.querySelector(`option[value="${decodedValue}"]`).selected = true;
+            const option = element.querySelector(`option[value="${decodedValue}"]`);
+            if (option) option.selected = true;
           }
         })
       }

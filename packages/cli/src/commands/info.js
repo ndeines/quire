@@ -2,13 +2,15 @@ import Command from '#src/Command.js'
 import { execaCommand } from 'execa'
 import fs from 'node:fs'
 import os from 'node:os'
+import packageConfig from '#src/packageConfig.js'
 import path from 'node:path'
+import semver from 'semver'
 import testcwd from '#helpers/test-cwd.js'
 
 /**
  * Quire CLI `info` Command
  *
- * Runs the Eleventy `info` command to list the quire-cli, quire-11ty, node, and npm versions.
+ * Lists the quire-cli, quire-11ty, starter, node, and npm versions for the current project.
  *
  * @class      InfoCommand
  * @extends    {Command}
@@ -36,8 +38,6 @@ export default class InfoCommand extends Command {
         this.name(),
         options
       )
-    } else {
-      console.debug('[CLI] Command \'%s\' called', this.name())
     }
 
     // Load filename from config with a default constraint if it doesn't exist
@@ -47,10 +47,10 @@ export default class InfoCommand extends Command {
     try {
       const versionFileData = fs.readFileSync(versionFileName, { encoding: 'utf8' })
 
-      versionInfo = JSON.parse(versionFileData)      
+      versionInfo = JSON.parse(versionFileData)
     } catch (error) {
       console.warn(
-        `This project was generated with the quire-cli prior to version 1.0.0.rc-8. Updating the version file to the new format, though this project's version file will not contain specific starter version information.`
+        'This project was generated with the quire-cli prior to version 1.0.0.rc-8. Updating the version file to the new format, though this project\'s version file will not contain specific starter version information.'
       )
 
       fs.writeFileSync(versionFileName, JSON.stringify(versionInfo))
@@ -69,7 +69,7 @@ export default class InfoCommand extends Command {
           {
             name: 'quire-11ty',
             get: () => {
-              const { version } = JSON.parse(fs.readFileSync('./package.json'))
+              const { version } = JSON.parse(fs.readFileSync('./package.json', 'utf8'))
               return version
             },
           },
@@ -84,10 +84,7 @@ export default class InfoCommand extends Command {
         items: [
           {
             name: 'quire-cli',
-            get: async () => {
-              const { stdout } = await execaCommand('quire --version')
-              return stdout
-            },
+            get: () => packageConfig.version,
           },
           {
             debug: true,
@@ -114,14 +111,29 @@ export default class InfoCommand extends Command {
     /**
      * Filter the command output based on `debug` settings
      */
-    versions.forEach(async ({ items, title }) => {
-      const versions = await Promise.all(
+    for (const { items, title } of versions) {
+      const resolved = await Promise.all(
         items
           .filter(({ debug }) => !debug || (options.debug && debug))
           .map(async ({ name, get }) => `${name} ${await get()}`)
       )
-      console.info(`${title}\n ${versions.join('\n ')}`)
-    })
+      console.info(`${title}\n ${resolved.join('\n ')}`)
+    }
+
+    /**
+     * Gently surface Node version compatibility warnings if the project pins a Node range
+     */
+    try {
+      const pkg = JSON.parse(fs.readFileSync('./package.json', 'utf8'))
+      const requiredNode = pkg?.engines?.node
+      if (requiredNode && !semver.satisfies(process.version, requiredNode)) {
+        console.warn(
+          `\nWarning: This project expects Node.js ${requiredNode}, but you are running ${process.version}.`
+        )
+      }
+    } catch {
+      // ignore if package.json is absent or unreadable
+    }
   }
 
   preAction(command) {

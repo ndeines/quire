@@ -1,5 +1,8 @@
 import Command from '#src/Command.js'
+import boxen from 'boxen'
+import chalk from 'chalk'
 import fs from 'fs-extra'
+import path from 'node:path'
 import { quire } from '#src/lib/quire/index.js'
 
 /**
@@ -53,12 +56,39 @@ export default class CreateCommand extends Command {
     try {
       const quireVersion = await quire.initStarter(starter, projectPath, options)
       await quire.installInProject(projectPath, quireVersion, options)
+
+      const resolvedPath = path.resolve(projectPath)
+      const relativePath = path.relative(process.cwd(), resolvedPath)
+      const displayDir = relativePath && !relativePath.startsWith('..')
+        ? relativePath
+        : resolvedPath
+      const cdStep = relativePath && relativePath !== '.'
+        ? `  1. ${chalk.cyan(`cd ${displayDir}`)}\n  2. ${chalk.cyan('quire preview')}`
+        : `  1. ${chalk.cyan('quire preview')}`
+
+      const message = [
+        chalk.green.bold('Theme and dependencies successfully installed!'),
+        '',
+        `Project created at: ${chalk.bold(resolvedPath)}`,
+        '',
+        chalk.bold('Next steps:'),
+        cdStep,
+        '',
+        chalk.dim('Tip: Run "quire validate" anytime to check your YAML and image files.')
+      ].join('\n')
+
+      console.info(boxen(message, {
+        borderColor: 'green',
+        borderStyle: 'round',
+        margin: 1,
+        padding: 1
+      }))
     } catch (error) {
-      console.error(error.message)
-      if(!doesExist) {
+      console.error(chalk.red(error.message))
+      if (!doesExist && fs.existsSync(projectPath)) {
         fs.removeSync(projectPath)
       }
-      return
+      process.exitCode = 1
     }
   }
 }
