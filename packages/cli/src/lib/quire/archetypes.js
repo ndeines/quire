@@ -444,7 +444,49 @@ export function applyArchetype(projectPath, options = {}) {
     )
   }
 
+  const starterThemeYaml = [
+    '# ==============================================================================',
+    '# Design & Print Theme (theme.yaml) — Optional, Upgrade-Safe Styling',
+    '# ==============================================================================',
+    '# Uncomment any option below to customize colors, fonts, reading width, or print',
+    '# margins without touching SCSS files. Values here survive "quire update".',
+    '',
+    'colors:',
+    '  # accent: "#8c2d19"',
+    '  # background: "#ffffff"',
+    '  # secondary_background: "#f7f5f2"',
+    '  # text: "#222222"',
+    '  # navbar: "#ffffff"',
+    '  # navbar_text: "#222222"',
+    '  # menu: "#1f1f1f"',
+    '  # menu_text: "#ffffff"',
+    '  # cover_start: "#203647"',
+    '  # cover_end: "#4d6d82"',
+    '',
+    'typography:',
+    '  # google_fonts_url: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Source+Sans+3:wght@400;600&display=swap"',
+    '  # body_font: "\'Source Sans 3\', sans-serif"',
+    '  # heading_font: "\'Cormorant Garamond\', serif"',
+    '  # base_font_size: "17px"',
+    '  # line_height: 1.65',
+    '',
+    'layout:',
+    '  # content_max_width: "760px"',
+    '',
+    'print:',
+    '  # width: "8.5in"',
+    '  # height: "11in"',
+    '  # bleed: "0.125in"',
+    '  # crop_marks: "none" # none | crop | cross | crop cross',
+    '  # top_margin: "0.75in"',
+    '  # bottom_margin: "0.875in"',
+    '  # inner_margin: "1in"',
+    '  # outer_margin: "0.75in"',
+    ''
+  ].join('\n')
+
   fs.writeFileSync(path.join(dataDir, 'figures.yaml'), figuresData)
   fs.writeFileSync(path.join(dataDir, 'objects.yaml'), objectsData)
   fs.writeFileSync(path.join(dataDir, 'references.yaml'), referencesData)
+  fs.writeFileSync(path.join(dataDir, 'theme.yaml'), starterThemeYaml)
 }

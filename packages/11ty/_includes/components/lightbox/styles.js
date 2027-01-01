@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { html } from '#lib/common-tags/index.js'
 import chalkFactory from '#lib/chalk/index.js'
 import fs from 'fs'
@@ -5,6 +6,7 @@ import path from 'node:path'
 import * as sass from 'sass'
 
 const logger = chalkFactory('lightbox:styles')
+const engineNodeModules = fileURLToPath(new URL('../../../node_modules', import.meta.url))
 
 /**
  * Lightbox Styles Tag
@@ -22,7 +24,7 @@ export default function (eleventyConfig) {
   } else {
     const sassOptions = {
       api: 'modern-compiler',
-      loadPaths: [path.resolve('node_modules')],
+      loadPaths: [path.resolve('node_modules'), engineNodeModules],
       quietDeps: true,
       silenceDeprecations: [
         'color-functions',

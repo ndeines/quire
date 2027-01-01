@@ -1,4 +1,6 @@
+import { buildThemeCss, getThemeFontImport } from '../../../../_includes/components/theme-styles.js'
 import chalkFactory from '#lib/chalk/index.js'
+import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import path from 'node:path'
 import * as sass from 'sass'
@@ -14,18 +16,26 @@ export default function (eleventyConfig) {
 
   const logger = chalkFactory('transforms:pdf:writer')
 
-  const pdfTemplatePath =
-    path.join('_layouts', 'pdf.liquid')
-  const coversTemplatePath =
-    path.join('_layouts', 'pdf-cover-page.liquid')
+  const engineDir = fileURLToPath(new URL('../../../../', import.meta.url))
+  const pdfTemplatePath = path.relative(
+    process.cwd(),
+    path.join(engineDir, '_layouts', 'pdf.liquid')
+  )
+  const coversTemplatePath = path.relative(
+    process.cwd(),
+    path.join(engineDir, '_layouts', 'pdf-cover-page.liquid')
+  )
 
   const inputDir = input
   const outputDir = process.env.ELEVENTY_ENV === 'production' ? 'public' : output
+  const targetDirs = outputDir !== output ? [outputDir, output] : [outputDir]
 
-  const pdfOutputPath = path.join(outputDir, 'pdf.html')
-  const coversOutputPath = path.join(outputDir, 'pdf-covers.html')
-
-  fs.ensureDirSync(path.parse(pdfOutputPath).dir)
+  const writeArtifact = (filename, content) => {
+    for (const dir of targetDirs) {
+      fs.ensureDirSync(dir)
+      fs.writeFileSync(path.join(dir, filename), content)
+    }
+  }
 
   /**
    * Render the PDF pages in a liquid layout that merges them into one file
@@ -40,14 +50,14 @@ export default function (eleventyConfig) {
     const coversHtml = await eleventyConfig.javascript.shortcodes.renderFile(coversTemplatePath, { covers: coversMarkups }, 'liquid')
 
     try {
-      fs.writeFileSync(pdfOutputPath, publicationHtml)
+      writeArtifact('pdf.html', publicationHtml)
     } catch (error) {
       logger.error(`Eleventy transform for PDF error writing combined HTML output for PDF. ${error}`)
     }
 
     if (coversMarkups.length > 0) {
       try {
-        fs.writeFileSync(coversOutputPath, coversHtml)
+        writeArtifact('pdf-covers.html', coversHtml)
       } catch (error) {
         logger.error(`Eleventy transform for PDF error writing covers HTML output for PDF. ${error}`)
       }
@@ -55,7 +65,10 @@ export default function (eleventyConfig) {
 
     const sassOptions = {
       api: 'modern-compiler',
-      loadPaths: [path.resolve('node_modules')],
+      loadPaths: [
+        path.resolve('node_modules'),
+        path.join(engineDir, 'node_modules')
+      ],
       quietDeps: true,
       silenceDeprecations: [
         'color-functions',
@@ -72,7 +85,12 @@ export default function (eleventyConfig) {
       const stylesDir = path.join(inputDir, '_assets', 'styles')
       const application = sass.compile(path.resolve(stylesDir, 'application.scss'), sassOptions)
       const custom = sass.compile(path.resolve(stylesDir, 'custom.css'), sassOptions)
-      fs.writeFileSync(path.join(outputDir, 'pdf.css'), fonts.css + application.css + custom.css)
+      const theme = eleventyConfig.globalData?.theme
+      const fontImport = getThemeFontImport(theme)
+      const themeCss = buildThemeCss(theme, { includeFontImport: false })
+      const fontHeader = fontImport ? `${fontImport}\n` : ''
+      const themeFooter = themeCss ? `\n/* Quire theme.yaml overrides */\n${themeCss}\n` : ''
+      writeArtifact('pdf.css', fontHeader + fonts.css + application.css + custom.css + themeFooter)
     } catch (error) {
       logger.error(`Eleventy transform for PDF error compiling SASS. Error message: ${error}`)
     }

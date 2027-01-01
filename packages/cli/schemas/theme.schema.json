@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Quire Theme Configuration Schema",
+  "type": ["object", "null"],
+  "additionalProperties": false,
+  "properties": {
+    "colors": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "accent": { "type": ["string", "null"] },
+        "background": { "type": ["string", "null"] },
+        "secondary_background": { "type": ["string", "null"] },
+        "text": { "type": ["string", "null"] },
+        "navbar": { "type": ["string", "null"] },
+        "navbar_text": { "type": ["string", "null"] },
+        "menu": { "type": ["string", "null"] },
+        "menu_text": { "type": ["string", "null"] },
+        "cover_start": { "type": ["string", "null"] },
+        "cover_end": { "type": ["string", "null"] }
+      }
+    },
+    "typography": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "body_font": { "type": ["string", "null"] },
+        "heading_font": { "type": ["string", "null"] },
+        "base_font_size": { "type": ["string", "null"] },
+        "line_height": { "type": ["string", "number", "null"] },
+        "google_fonts_url": { "type": ["string", "null"] }
+      }
+    },
+    "layout": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "content_max_width": { "type": ["string", "null"] }
+      }
+    },
+    "print": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": ["string", "null"] },
+        "height": { "type": ["string", "null"] },
+        "bleed": { "type": ["string", "null"] },
+        "crop_marks": {
+          "type": ["string", "null"],
+          "enum": ["none", "crop", "cross", "crop cross", null]
+        },
+        "top_margin": { "type": ["string", "null"] },
+        "bottom_margin": { "type": ["string", "null"] },
+        "inner_margin": { "type": ["string", "null"] },
+        "outer_margin": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

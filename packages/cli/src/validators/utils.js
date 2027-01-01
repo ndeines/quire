@@ -4,7 +4,7 @@ import YamlValidationError from '../errors/validation/yaml-validation-error.js'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
 import path from 'node:path'
-import { projectRoot } from '#lib/11ty/index.js'
+import { getEleventyRoot, projectRoot } from '#lib/11ty/index.js'
 import yaml from 'js-yaml'
 
 const IMAGE_KEYS = new Set(['src', 'image', 'logo'])
@@ -142,6 +142,64 @@ export function validateImagePaths(doc, file = '', rootDir = projectRoot) {
 }
 
 /**
+ * Validate page paths listed in optional `content/_data/outline.yaml`.
+ * Checks that every referenced page exists under `content/` and flags duplicates.
+ *
+ * @param  {Object|null|undefined} doc
+ * @param  {String} [file='']
+ * @param  {String} [rootDir=projectRoot]
+ */
+export function validateOutlinePaths(doc, file = '', rootDir = projectRoot) {
+  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.pages)) return
+
+  const contentDir = path.join(rootDir, 'content')
+  const errors = []
+  const seen = new Set()
+
+  for (const item of doc.pages) {
+    const rawPath = typeof item === 'string' ? item : item?.path
+    if (!rawPath || typeof rawPath !== 'string') continue
+
+    const canonical = rawPath
+      .trim()
+      .replace(/\\/g, '/')
+      .replace(/^\.\//, '')
+      .replace(/^\/+/, '')
+      .replace(/^content\//, '')
+      .replace(/\/+$/, '')
+
+    if (seen.has(canonical)) {
+      errors.push(`Duplicate page entry "${rawPath}" in outline.yaml.`)
+      continue
+    }
+    seen.add(canonical)
+
+    const candidates = [
+      path.join(contentDir, canonical),
+      path.join(contentDir, `${canonical}.md`),
+      path.join(contentDir, canonical, 'index.md')
+    ]
+
+    const exists = candidates.some((candidate) => {
+      try {
+        return fs.existsSync(candidate) && fs.statSync(candidate).isFile()
+      } catch {
+        return false
+      }
+    })
+
+    if (!exists) {
+      errors.push(`Page "${rawPath}" was not found under "content/".`)
+    }
+  }
+
+  if (errors.length) {
+    const prefix = file ? `Error in ${file}:\n` : ''
+    throw new YamlValidationError(file, `${prefix}${errors.join('\n')}`)
+  }
+}
+
+/**
  * Lifted from packages/11ty/_plugins/globalData
  * Throws an error if data contains duplicate ids
  * @param  {Object|Array} data
@@ -188,9 +246,11 @@ function listMarkdownFiles(dir, files = []) {
 
 /**
  * Discover valid layout names from the project's _layouts directory
+ * (checking decoupled `.quire-engine/_layouts` as well as legacy root `_layouts`)
  */
 function getValidLayouts(rootDir) {
-  const layoutsDir = path.join(rootDir, '_layouts')
+  const engineRoot = getEleventyRoot(rootDir)
+  const layoutsDir = path.join(engineRoot, '_layouts')
   if (!fs.existsSync(layoutsDir)) return null
   const names = new Set()
   for (const entry of fs.readdirSync(layoutsDir)) {

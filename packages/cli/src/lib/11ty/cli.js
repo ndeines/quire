@@ -26,6 +26,17 @@ const factory = (options = {}) => {
   const eleventyModuleDir = path.join(eleventyRoot, 'node_modules', '@11ty', 'eleventy')
   const packagePath = path.join(eleventyModuleDir, 'package.json')
 
+  if (!fs.existsSync(packagePath)) {
+    const installHint = eleventyRoot !== projectRoot
+      ? `npm install --prefix ${path.relative(projectRoot, eleventyRoot)}`
+      : 'npm install'
+    console.error(
+      chalk.red(`Quire engine dependencies are missing (${path.relative(projectRoot, eleventyModuleDir)}).`)
+    )
+    console.error(chalk.yellow(`Fix: Run "${installHint}" or "quire update" to restore dependencies.`))
+    process.exit(1)
+  }
+
   const pack = JSON.parse(fs.readFileSync(packagePath))
 
   const { version } = pack

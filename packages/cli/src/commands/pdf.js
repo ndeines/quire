@@ -1,4 +1,4 @@
-import { cli, paths, projectRoot } from '#lib/11ty/index.js'
+import { cli, eleventyRoot, paths, projectRoot } from '#lib/11ty/index.js'
 import Command from '#src/Command.js'
 import chalk from 'chalk'
 import { clean } from '#helpers/clean.js'
@@ -28,8 +28,8 @@ async function loadConfig(configPath) {
   let config = yaml.load(data)
 
   // NB: Schemas and validators are specific to the 11ty version of the project being built
-  const schemaPath = path.join(projectRoot, '_plugins', 'schemas', 'config.json')
-  const validatorPath = path.join(projectRoot, '_plugins', 'globalData', 'validator.js')
+  const schemaPath = path.join(eleventyRoot, '_plugins', 'schemas', 'config.json')
+  const validatorPath = path.join(eleventyRoot, '_plugins', 'globalData', 'validator.js')
 
   if (fs.existsSync(schemaPath) && fs.existsSync(validatorPath)) {
     const { validateUserConfig } = await import(pathToFileURL(validatorPath))

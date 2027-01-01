@@ -1,3 +1,4 @@
+import { getEleventyRoot, isDecoupledProject } from '#lib/11ty/paths.js'
 import Command from '#src/Command.js'
 import chalk from 'chalk'
 import { execaCommand } from 'execa'
@@ -147,15 +148,26 @@ export default class DoctorCommand extends Command {
     if (isQuire(cwd)) {
       console.info(chalk.bold(`\nProject Check (${path.basename(cwd)})\n`))
 
-      const nodeModulesPath = path.join(cwd, 'node_modules')
-      if (fs.existsSync(nodeModulesPath)) {
-        pass('Project dependencies', 'node_modules installed')
+      const engineRoot = getEleventyRoot(cwd)
+      const decoupled = isDecoupledProject(cwd)
+      const nodeModulesPath = path.join(engineRoot, 'node_modules')
+      const relEngine = path.relative(cwd, engineRoot)
+
+      if (decoupled) {
+        pass('Quire engine layout', 'decoupled (.quire-engine/) — safe for "quire update"')
       } else {
-        fail('Project dependencies', 'node_modules directory is missing', 'Run "npm install" in this project folder')
+        console.info(`${chalk.dim('ℹ')} Quire engine layout — ejected in project root (run "quire update --migrate" to move engine into .quire-engine/)`)
+      }
+
+      if (fs.existsSync(nodeModulesPath)) {
+        pass('Project dependencies', `${relEngine ? `${relEngine}/` : ''}node_modules installed`)
+      } else {
+        const installCmd = relEngine ? `npm install --prefix ${relEngine}` : 'npm install'
+        fail('Project dependencies', 'node_modules directory is missing', `Run "${installCmd}" in this project folder`)
       }
 
       // Project package.json & Node engine compatibility
-      const pkgPath = path.join(cwd, 'package.json')
+      const pkgPath = path.join(engineRoot, 'package.json')
       if (fs.existsSync(pkgPath)) {
         try {
           const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))

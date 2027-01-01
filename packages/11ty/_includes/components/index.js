@@ -66,4 +66,5 @@ export { default as tableOfContentsImage } from './table-of-contents/item/image.
 export { default as tableOfContentsItem } from './table-of-contents/item/index.js'
 export { default as tableOfContentsList } from './table-of-contents/list/index.js'
 export { default as tableOfContentsListItem } from './table-of-contents/item/list.js'
+export { default as themeStyles } from './theme-styles.js'
 export { default as twitterCard } from './head-tags/twitter-card.js'

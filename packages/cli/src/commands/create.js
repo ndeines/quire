@@ -36,7 +36,7 @@ export default class CreateCommand extends Command {
       [ '-y', '--yes', 'skip interactive setup prompts and use defaults', false ],
       [ '--quire-path <path>', 'local path to quire-11ty package' ],
       [ '--quire-version <version>', 'quire-11ty version to install' ],
-      // [ '--eject', 'install quire-11ty into the project directory', true ],
+      [ '--eject', 'install quire-11ty files directly in project root instead of .quire-engine/', false ],
       [ '--debug', 'debug the `quire new` command', false ],
     ],
   }

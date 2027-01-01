@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import manifestFactory from './manifest.js'
 import path from 'node:path'
@@ -48,9 +49,10 @@ export default (eleventyConfig, collections) => {
     /**
      * Copy styles
      */
+    const engineNodeModules = fileURLToPath(new URL('../../../../node_modules', import.meta.url))
     const sassOptions = {
       api: 'modern-compiler',
-      loadPaths: [path.resolve('node_modules')],
+      loadPaths: [path.resolve('node_modules'), engineNodeModules],
       quietDeps: true,
       silenceDeprecations: [
         'color-functions',

@@ -1,4 +1,8 @@
+import { fileURLToPath } from 'node:url'
+import fs from 'node:fs'
 import path from 'node:path'
+
+const engineDir = fileURLToPath(new URL('../../', import.meta.url))
 
 /**
  * Renders a WebC Component
@@ -11,11 +15,18 @@ import path from 'node:path'
 export default async (filePath, attrs) => {
   const { WebC } = await import('@11ty/webc')
   const page = new WebC()
-  const { name: componentName } = path.parse(filePath)
+  let resolvedPath = filePath
+  if (!fs.existsSync(resolvedPath)) {
+    const engineCandidate = path.join(engineDir, filePath)
+    if (fs.existsSync(engineCandidate)) {
+      resolvedPath = engineCandidate
+    }
+  }
+  const { name: componentName } = path.parse(resolvedPath)
   const attributes = Object.keys(attrs).reduce((acc, key) => {
     return acc + `${key}="${attrs[key]}"`
   }, '')
-  page.setContent(`<${componentName} ${attributes} webc:import="${filePath}"></${componentName}>`)
+  page.setContent(`<${componentName} ${attributes} webc:import="${resolvedPath}"></${componentName}>`)
   const { html } = await page.compile()
   return html
 }

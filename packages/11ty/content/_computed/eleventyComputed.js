@@ -1,4 +1,5 @@
 /* eslint-disable camelcase */
+import { resolveOutlineFlag, resolveOutlineOrder } from '#plugins/outline/index.js'
 import chalkFactory from '#lib/chalk/index.js'
 
 const { warn } = chalkFactory('eleventyComputed')
@@ -75,6 +76,9 @@ export default {
     const pageUrl = page.url.replace(/^\/+/, '')
     return new URL(pageUrl, publication.url).href
   },
+  order: (data) => resolveOutlineOrder(data),
+  toc: (data) => resolveOutlineFlag(data, 'toc'),
+  menu: (data) => resolveOutlineFlag(data, 'menu'),
   eleventyNavigation: {
     /**
      * Explicitly define page data properties used in the TOC

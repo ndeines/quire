@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import path from 'node:path'
 
@@ -8,7 +9,9 @@ import path from 'node:path'
  * @return     {String}  transformed content
  */
 export default function (dom) {
-  const webComponentPath = path.resolve('_includes', 'web-components')
+  const webComponentPath = fileURLToPath(
+    new URL('../../../../_includes/web-components', import.meta.url)
+  )
 
   const webComponentModulePaths = fs
     .readdirSync(webComponentPath, { withFileTypes: true })

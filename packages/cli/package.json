@@ -19,6 +19,7 @@
   "type": "module",
   "files": [
     "bin/",
+    "schemas/",
     "scripts/",
     "src/",
     "CHANGELOG.md",
