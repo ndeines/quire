@@ -365,6 +365,8 @@
           <div><label>Body Text</label><div class="color-row"><input type="color" data-color-for="th-text" value="#222222" /><input id="th-text" type="text" placeholder="#222222" /></div></div>
           <div><label>Navbar Background</label><div class="color-row"><input type="color" data-color-for="th-nav" value="#ffffff" /><input id="th-nav" type="text" placeholder="#ffffff" /></div></div>
           <div><label>Navbar Text</label><div class="color-row"><input type="color" data-color-for="th-nav-text" value="#222222" /><input id="th-nav-text" type="text" placeholder="#222222" /></div></div>
+          <div><label>Menu Background</label><div class="color-row"><input type="color" data-color-for="th-menu" value="#1f1f1f" /><input id="th-menu" type="text" placeholder="#1f1f1f" /></div></div>
+          <div><label>Menu Text</label><div class="color-row"><input type="color" data-color-for="th-menu-text" value="#ffffff" /><input id="th-menu-text" type="text" placeholder="#ffffff" /></div></div>
           <div><label>Cover Gradient Start</label><div class="color-row"><input type="color" data-color-for="th-c1" value="#203647" /><input id="th-c1" type="text" placeholder="#203647" /></div></div>
           <div><label>Cover Gradient End</label><div class="color-row"><input type="color" data-color-for="th-c2" value="#4d6d82" /><input id="th-c2" type="text" placeholder="#4d6d82" /></div></div>
         </div>
@@ -519,6 +521,8 @@
       setVal('th-text', t.colors?.text)
       setVal('th-nav', t.colors?.navbar)
       setVal('th-nav-text', t.colors?.navbar_text)
+      setVal('th-menu', t.colors?.menu)
+      setVal('th-menu-text', t.colors?.menu_text)
       setVal('th-c1', t.colors?.cover_start)
       setVal('th-c2', t.colors?.cover_end)
       setVal('th-gfonts', t.typography?.google_fonts_url)
@@ -650,6 +654,8 @@
                 text: $('th-text').value,
                 navbar: $('th-nav').value,
                 navbar_text: $('th-nav-text').value,
+                menu: $('th-menu').value,
+                menu_text: $('th-menu-text').value,
                 cover_start: $('th-c1').value,
                 cover_end: $('th-c2').value
               },

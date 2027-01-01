@@ -1,7 +1,7 @@
 ## Quire CLI
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/thegetty/quire/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/thegetty/quire/tree/main)
 
-The `quire-cli` implements the [command pattern](https://en.wikipedia.org/wiki/Command_pattern) to receive input from a user and delegate command behavoir to modules for the services, such as `git` and `11ty`, involved in working on Quire publications.
+The Quire CLI helps authors, editors, curators, and designers create, preview, validate, and publish multi-format digital books (Web, Print PDF, and EPUB) from plain-text Markdown and YAML files.
 
 ### Installing the CLI (No Admin Rights Required)
 
@@ -16,7 +16,7 @@ export PATH="$HOME/.npm-global/bin:$PATH"
 npm install --global @thegetty/quire-cli
 ```
 
-Or run the bundled zero-admin helper script: `bash scripts/install-quire.sh`.
+If you have cloned this repository, you can also run `bash scripts/install-quire.sh`.
 
 #### Windows PowerShell (no Administrator elevation required)
 
@@ -27,7 +27,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 npm install --global @thegetty/quire-cli
 ```
 
-Or run `powershell -ExecutionPolicy Bypass -File scripts/install-quire.ps1`.
+Once `RemoteSigned` is enabled for `CurrentUser`, you can also run `.\scripts\install-quire.ps1` from a local clone.
 
 ### Quickstart
 

@@ -4,6 +4,7 @@ import {
   buildGitHubActionsWorkflow,
   buildNetlifyConfig,
   buildVscodeSettings,
+  detectGitBranch,
   writeScaffoldFile
 } from '#src/lib/quire/deploy-templates.js'
 import { getEleventyRoot, isDecoupledProject } from '#lib/11ty/paths.js'
@@ -453,7 +454,22 @@ export function createStudioServer(projectRoot, options = {}) {
         }
         if (req.method === 'PUT') {
           const body = await readJsonBody(req)
-          const cleaned = pruneEmptyThemeFields(body.theme || body)
+          const existing = fs.existsSync(themePath) ? (yaml.load(fs.readFileSync(themePath, 'utf8')) || {}) : {}
+          const incoming = body.theme || body
+          const mergedTheme = { ...(existing && typeof existing === 'object' ? existing : {}) }
+          if (incoming && typeof incoming === 'object') {
+            for (const [section, value] of Object.entries(incoming)) {
+              if (value && typeof value === 'object' && !Array.isArray(value)) {
+                mergedTheme[section] = {
+                  ...(mergedTheme[section] && typeof mergedTheme[section] === 'object' ? mergedTheme[section] : {}),
+                  ...value
+                }
+              } else {
+                mergedTheme[section] = value
+              }
+            }
+          }
+          const cleaned = pruneEmptyThemeFields(mergedTheme)
           const header = '# Managed by Quire Studio — upgrade-safe design & print overrides\n'
           const dumped = Object.keys(cleaned).length > 0
             ? `${header}${yaml.dump(cleaned, { lineWidth: -1, noRefs: true })}`
@@ -721,7 +737,7 @@ export function createStudioServer(projectRoot, options = {}) {
           created.push(
             writeScaffoldFile(
               path.join(resolvedRoot, '.github', 'workflows', 'deploy.yml'),
-              buildGitHubActionsWorkflow({ branch: body.branch || 'main', decoupled }),
+              buildGitHubActionsWorkflow({ branch: body.branch || detectGitBranch(resolvedRoot), decoupled }),
               { force }
             )
           )

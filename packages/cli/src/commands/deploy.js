@@ -3,6 +3,7 @@ import {
   buildGitHubActionsWorkflow,
   buildNetlifyConfig,
   buildVscodeSettings,
+  detectGitBranch,
   writeScaffoldFile
 } from '#src/lib/quire/deploy-templates.js'
 import Command from '#src/Command.js'
@@ -35,7 +36,7 @@ export default class DeployCommand extends Command {
       [ '--netlify', 'generate netlify.toml for Netlify publishing', false ],
       [ '--devcontainer', 'generate .devcontainer/devcontainer.json for one-click GitHub Codespaces', false ],
       [ '--all', 'generate GitHub Pages workflow, Netlify config, and Codespaces devcontainer', false ],
-      [ '--branch <name>', 'default git branch to deploy from', 'main' ],
+      [ '--branch <name>', 'git branch to deploy from (auto-detects current branch)' ],
       [ '--force', 'overwrite existing workflow or config files', false ],
       [ '--debug', 'run deploy command with debug output', false ],
     ],
@@ -52,7 +53,7 @@ export default class DeployCommand extends Command {
 
     const cwd = options.cwd || process.cwd()
     const decoupled = isDecoupledProject(cwd)
-    const branch = options.branch || 'main'
+    const branch = options.branch || detectGitBranch(cwd)
     const force = Boolean(options.force)
 
     const wantsAll = Boolean(options.all)
@@ -92,6 +93,7 @@ export default class DeployCommand extends Command {
     const lines = [chalk.green.bold('Quire Publishing & Sandbox Setup')]
     lines.push('')
     lines.push(`Engine layout detected: ${chalk.cyan(decoupled ? 'decoupled (.quire-engine/)' : 'ejected (project root)')}`)
+    lines.push(`Deploy branch:          ${chalk.cyan(branch)}`)
 
     if (written.length) {
       lines.push('')
@@ -112,15 +114,16 @@ export default class DeployCommand extends Command {
     if (doGithubPages) {
       lines.push('')
       lines.push(chalk.bold('Next steps for GitHub Pages (no git subtree needed):'))
-      lines.push('  1. Commit and push these files to GitHub.')
-      lines.push('  2. Open your repository -> Settings -> Pages -> Source: "GitHub Actions".')
-      lines.push(`  3. Every push to "${branch}" will automatically validate, build, and publish your book.`)
+      lines.push('  1. Set "url:" in content/_data/publication.yaml to your site URL (e.g. https://<user>.github.io/<repo>/).')
+      lines.push(`  2. Commit and push these files to GitHub on branch "${branch}".`)
+      lines.push('  3. Open your repository -> Settings -> Pages -> Source: "GitHub Actions".')
+      lines.push(`  4. Every push to "${branch}" will automatically validate, build, and publish your book.`)
     }
 
     if (doDevcontainer) {
       lines.push('')
       lines.push(chalk.bold('Next steps for Cloud Sandbox:'))
-      lines.push('  Push to GitHub and click Code -> Codespaces -> Create codespace on main.')
+      lines.push(`  Push to GitHub and click Code -> Codespaces -> Create codespace on ${branch}.`)
     }
 
     console.info(boxen(lines.join('\n'), {

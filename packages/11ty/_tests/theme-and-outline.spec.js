@@ -57,6 +57,7 @@ test('buildThemeCss generates color, typography, responsive layout, and print ru
 
   t.true(css.includes('@import url("https://fonts.googleapis.com/css2?family=Source+Sans+3&display=swap");'))
   t.true(css.includes('--quire-accent-color: #8c2d19;'))
+  t.true(css.includes('.quire .quire-page__content .container .content { background-color: #faf8f5; }'))
   t.true(css.includes('linear-gradient(90deg, #203647, #4d6d82)'))
   t.true(css.includes('max-width: 760px; width: 100%;'))
   t.true(css.includes('@media print'))

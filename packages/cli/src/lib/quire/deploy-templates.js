@@ -2,6 +2,25 @@ import fs from 'fs-extra'
 import path from 'node:path'
 
 /**
+ * Detect the active local Git branch name from `.git/HEAD` (falling back to `'main'`).
+ * Prevents GitHub Pages workflows from targeting `main` when a repo is initialized on `master`.
+ *
+ * @param  {String} cwd
+ * @return {String}
+ */
+export function detectGitBranch(cwd) {
+  try {
+    const headPath = path.join(cwd, '.git', 'HEAD')
+    if (!fs.existsSync(headPath)) return 'main'
+    const raw = fs.readFileSync(headPath, 'utf8').trim()
+    const match = raw.match(/^ref:\s+refs\/heads\/(.+)$/)
+    return match ? match[1].trim() : 'main'
+  } catch {
+    return 'main'
+  }
+}
+
+/**
  * Generate a GitHub Actions workflow (`.github/workflows/deploy.yml`) that validates,
  * builds, and publishes a Quire book to GitHub Pages automatically on push—replacing
  * manual `git subtree` steps and supporting both `.quire-engine/` and legacy root projects.

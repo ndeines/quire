@@ -216,7 +216,7 @@ test('Quire Studio server supports full plain-text CRUD, validation, preview, de
   const themeGood = await fetch(`${baseUrl}/api/theme`, {
     body: JSON.stringify({
       theme: {
-        colors: { accent: '#8c2d19', navbar: '' },
+        colors: { accent: '#8c2d19', menu: '#23211e', menu_text: '#f2ede4', navbar: '' },
         layout: { content_max_width: '760px' },
         print: { height: '9in', width: '6in' }
       }
@@ -225,8 +225,22 @@ test('Quire Studio server supports full plain-text CRUD, validation, preview, de
     method: 'PUT'
   })
   t.is(themeGood.status, 200)
+
+  // Saving a partial theme update must preserve omitted existing keys (like menu & menu_text)
+  const themePartial = await fetch(`${baseUrl}/api/theme`, {
+    body: JSON.stringify({
+      theme: {
+        colors: { accent: '#7b2cbf' }
+      }
+    }),
+    headers: { 'Content-Type': 'application/json' },
+    method: 'PUT'
+  })
+  t.is(themePartial.status, 200)
   const savedTheme = yaml.load(fs.readFileSync(path.join(dir, 'content', '_data', 'theme.yaml'), 'utf8'))
-  t.is(savedTheme.colors.accent, '#8c2d19')
+  t.is(savedTheme.colors.accent, '#7b2cbf')
+  t.is(savedTheme.colors.menu, '#23211e')
+  t.is(savedTheme.colors.menu_text, '#f2ede4')
   t.is(savedTheme.colors.navbar, undefined)
   t.is(savedTheme.print.width, '6in')
 

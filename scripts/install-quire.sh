@@ -9,7 +9,7 @@ echo "=== Quire Zero-Admin Installer (macOS / Linux) ==="
 
 if ! command -v node >/dev/null 2>&1; then
   echo "Error: Node.js is not installed."
-  echo "Download Node.js v22 LTS (no admin needed with nvm or official user installer): https://nodejs.org/"
+  echo "Install Node.js v22 LTS via nvm (no admin rights needed: https://github.com/nvm-sh/nvm), your IT software center, or https://nodejs.org/"
   exit 1
 fi
 
@@ -42,10 +42,22 @@ case ":${PATH}:" in
   *":${BIN_DIR}:"*)
     ;;
   *)
-    echo ""
-    echo "Add Quire to your PATH by adding this line to ~/.zshrc (macOS) or ~/.bashrc (Linux):"
-    echo "  export PATH=\"${BIN_DIR}:\$PATH\""
-    echo ""
+    PROFILE_FILE="${HOME}/.bashrc"
+    if [ "${SHELL:-}" = "/bin/zsh" ] || [ -f "${HOME}/.zshrc" ]; then
+      PROFILE_FILE="${HOME}/.zshrc"
+    fi
+    PATH_LINE="export PATH=\"${BIN_DIR}:\$PATH\""
+    if [ -w "$PROFILE_FILE" ] || [ ! -e "$PROFILE_FILE" ]; then
+      if ! grep -Fq "${BIN_DIR}" "$PROFILE_FILE" 2>/dev/null; then
+        printf '\n# Added by Quire zero-admin installer\n%s\n' "$PATH_LINE" >> "$PROFILE_FILE"
+        echo "Added ${BIN_DIR} to ${PROFILE_FILE} (open a new Terminal or run: source ${PROFILE_FILE})."
+      fi
+    else
+      echo ""
+      echo "Add Quire to your PATH by adding this line to ${PROFILE_FILE}:"
+      echo "  ${PATH_LINE}"
+      echo ""
+    fi
     export PATH="${BIN_DIR}:${PATH}"
     ;;
 esac

@@ -145,7 +145,13 @@ async function initStarter (starter, projectPath, options = {}) {
    * Uses 'latest' to get the latest semantic version compatible with version ranges
    */
   const { quire11tyVersion, starterVersion } = getVersionsFromStarter(projectPath)
-  const quireVersion = await latest(options.quireVersion || quire11tyVersion)
+  let quireVersion
+  if (options.quirePath && fs.existsSync(path.join(options.quirePath, 'package.json'))) {
+    const localPkg = JSON.parse(fs.readFileSync(path.join(options.quirePath, 'package.json'), 'utf8'))
+    quireVersion = localPkg.version || await latest(options.quireVersion || quire11tyVersion)
+  } else {
+    quireVersion = await latest(options.quireVersion || quire11tyVersion)
+  }
   const projectName = path.basename(resolvedProjectPath)
   if (spinner) {
     spinner.succeed(`Starter template ready (${projectName} using quire-11ty@${quireVersion})`)
@@ -168,7 +174,11 @@ async function initStarter (starter, projectPath, options = {}) {
   await execaCommand('npm init --yes', { cwd: projectPath })
 
   const projectFiles = fs.readdirSync(projectPath)
-  await git.init().add(projectFiles).commit('Initial Commit')
+  try {
+    await git.init({ '--initial-branch': 'main' }).add(projectFiles).commit('Initial Commit')
+  } catch {
+    await git.init().add(projectFiles).commit('Initial Commit')
+  }
   return quireVersion
 }
 
