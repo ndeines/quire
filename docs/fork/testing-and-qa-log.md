@@ -7,16 +7,17 @@ Every phase on `ndeines/quire` requires:
 
 ---
 
-## Automated Health Trajectory (Baseline → Phase 8C)
+## Automated Health Trajectory (Baseline → Phase 8D)
 
 | Milestone | CLI AVA Tests | 11ty AVA Tests | 11ty IIIF Manifest (`node:test`) | ESLint Status | `npm audit` Vulnerabilities |
 | :--- | :---: | :---: | :---: | :--- | :--- |
 | **Upstream Baseline** | 6 | 38 | 5 | ESLint 8 (EOL) | **29** *(2 Critical, 22 High, 4 Mod, 1 Low)* |
 | **Phase 1–5 (PRs #1–#5)** | 34 | 42 | 5 | ESLint 8 (0 errors) | 29 *(unchanged; UX & feature focus)* |
 | **Phase 6 (PR #6)** | 42 | 45 | 5 | ESLint 8 (0 errors) | 29 *(audited & triaged for E3/E4)* |
-| **Phase 7 (PR #7)** | 57 | 48 | 5 | ESLint 10 flat config (0 errors) | 0 *(0 Critical, 0 High, 0 Mod, 0 Low across 949 pkgs)* |
-| **Phase 8A (PR #8)** | 64 | 49 | 5 | ESLint 10 (`globals.nodeBuiltin`, 0 errors) | 0 *(0 Critical, 0 High, 0 Mod, 0 Low across 949 pkgs)* |
-| **Phase 8B + 8C (PR #9)** | **70** | **52** | **5** | **ESLint 10 + Root CI `npm run lint` (0 errors)** | **0** *(0 Critical, 0 High, 0 Mod, 0 Low across 949 pkgs)* |
+| **Phase 7 (PR #7)** | 57 | 48 | 5 | ESLint 10 flat config (0 errors) | 0 *(monorepo)* |
+| **Phase 8A (PR #8)** | 64 | 49 | 5 | ESLint 10 (`globals.nodeBuiltin`, 0 errors) | 0 *(monorepo)* |
+| **Phase 8B + 8C (PR #9)** | 70 | 52 | 5 | ESLint 10 + Root CI `npm run lint` (0 errors) | 0 *(monorepo)* |
+| **Phase 8D + Deploy (PR #10)** | **76** | **56** | **11** *(+6 AJV IIIF 3.0)* | **ESLint 10 + Root CI (0 errors)** | **0** *(monorepo **AND** standalone `.quire-engine/`)* |
 
 ---
 
@@ -85,5 +86,20 @@ Every phase on `ndeines/quire` requires:
 | 10 | **8C Extensibility** | Live decoupled `.quire-engine/` build with all 5 hooks | **PASS** | Single `quire build` exit `0` rendered `quire.config.js` shortcode (`PHASE8C-SHORTCODE-OK`), project-root `_layouts/custom-exhibition.liquid` (`PHASE8C-LAYOUT-OVERRIDE-OK`), project-root `_includes/custom-banner.liquid` (`PHASE8C-INCLUDE-OVERRIDE-OK`), project-root `content/_computed/projectMeta.js` (`PHASE8C-COMPUTED-OK`) with engine `eleventyComputed.js` canonical URL still intact, and `content/_assets/javascript/custom.js` bundled into `_site/_assets/index-*.js` (`PHASE8C-CUSTOM-JS-OK`) |
 | 11 | **8C `quire eject`** | `--dry-run`, live promotion, override preservation, ejected rebuild | **PASS** | `--dry-run` left `.quire-engine/` untouched (`29` promoted, `3` preserved); live `quire eject` removed `.quire-engine/`, promoted engine + `content/_computed/eleventyComputed.js`, preserved all custom `_layouts/`/`_includes/`/`_computed/`/`quire.config.js`, set `"ejected": true` in `.quire`; clean rebuild exited `0` with all 5 markers intact; repeat `quire eject` cleanly reported already ejected |
 | 12 | **Hygiene** | Repository `git status` | **PASS** | Working tree clean on `phase-8bc-modern-css-epub-and-dx` |
+
+### Phase 8D + Deploy Hardening QA Session (PR #10 — 8 / 8 PASS, 0 FAIL)
+*Branch: `phase-8d-iiif-polish-and-deploy` @ `2c46eb2` (5/8 initial pass; 4 concrete defects fixed in `2c46eb2` and re-verified live)*
+
+| # | Area | Check | Verdict | Exact Evidence & Metrics |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | **CI & IIIF 3.0 AJV** | Root `npm run lint`, `npm run test:unit`, `npm audit --audit-level=high` | **PASS** | `0` lint errors; **143/143 tests passing** (**76** CLI AVA + **56** 11ty AVA + **11** IIIF manifest including **6/6 newly enabled AJV IIIF 3.0 schema tests**); `0` vulnerabilities |
+| 2 | **Standalone CVEs** | `npm --prefix .quire-engine audit --audit-level=high` on newly scaffolded book | **PASS** | Exit `0`, **`found 0 vulnerabilities`** (resolving the 4 High WebC transitive CVEs via `packages/11ty/package.json` `overrides`) |
+| 3 | **Deploy Workflows** | `quire deploy --all`, TOML validity, pinned-engine `QUIRE_PUBLICATION_URL` subpath build | **PASS** | `deploy.yml` & `netlify.toml` have zero `@thegetty/quire-cli` refs; `netlify.toml` parses cleanly via Python `tomllib`; live pinned-engine build with `QUIRE_PUBLICATION_URL="https://ndeines.github.io/gallery/edition-1/"` exited `0`, created `_site/.nojekyll`, left `publication.yaml` untouched, and rewrote canonical + asset links to `/gallery/edition-1/` |
+| 4 | **Extensibility & Eject** | Custom `_layouts/` in `quire validate`, function `eleventyComputed.js`, WebC override, post-eject rebuild | **PASS** | `quire validate` exit `0`; decoupled build rendered `FUNC-COMPUTED-*` + `data-qa-override="custom-webc-card"`; live `quire eject` merged `eleventyComputed.js`; post-eject clean `quire build` exited `0` with WebC basename deduplication intact (`POST_EJECT_WEBC_OK`) |
+| 5 | **Prepress & `--author`** | Zero blank PDF Page 1, split-cover date, PDF script strip, EPUB TOC `RSC-005`, `demo --author` | **PASS** | `_site/pdf.html` has `0` `<script>` tags; `_site/pdf-covers.html` has `0` literal `DD Mon. YYYY`; EPUB TOC has `0` `<div>` inside `<nav epub:type="toc"> <a>`; PDF rendered **34 pages** (down from 35) with Page 1 confirmed non-blank cover (`hasXObj=true`, `hasFont=true`); `applyArchetype` applies `--author` on `demo` |
+| 6 | **Studio Security & UI** | SVG sandbox CSP on `/preview/` & `/_assets/`, `PUT /api/references` clear | **PASS** | Both `/preview/_assets/test.svg` and `/_assets/test.svg` returned `CSP: default-src 'none'; sandbox` + `X-Content-Type-Options: nosniff`; `PUT /api/references` with `short: ""` / `sort_as: ""` removed both keys cleanly |
+| 7 | **Update Safety** | Committed `.quire-engine/` edit detection & backup on `quire update` | **PASS** | Detected committed edit to `.quire-engine/_layouts/page.liquid` and archived verbatim to `.quire-migration-backup/<timestamp>/.quire-engine/` |
+| 8 | **Hygiene** | Repository `git status` | **PASS** | Working tree clean |
+
 
 

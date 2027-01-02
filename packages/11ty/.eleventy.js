@@ -313,14 +313,40 @@ export default async function (eleventyConfig) {
    * @property {Object} transformData - Additional global data for WebC transform
    * @property {Boolean} useTransform - Use WebC transform to process all HTML output
    */
-  const webcComponentsGlob = engineRelativePosix === '.'
-    ? '_includes/components/**/*.webc'
-    : `${engineRelativePosix}/_includes/components/**/*.webc`
-  const webcComponents = [webcComponentsGlob]
-  if (isDecoupled && fs.existsSync(path.join(projectRoot, '_includes', 'components'))) {
-    webcComponents.push('_includes/components/**/*.webc')
+  const engineWebcDir = path.join(engineDir, '_includes', 'components')
+  const projectWebcDir = path.join(projectRoot, '_includes', 'components')
+  let webcComponents
+  if (isDecoupled && fs.existsSync(projectWebcDir)) {
+    const projectWebcFiles = collectFilesRecursive(projectWebcDir).filter((f) => f.endsWith('.webc'))
+    const overriddenNames = new Set(projectWebcFiles.map((f) => path.basename(f)))
+    const engineWebcFiles = collectFilesRecursive(engineWebcDir)
+      .filter((f) => f.endsWith('.webc') && !overriddenNames.has(path.basename(f)))
+      .map((f) => `${engineRelativePosix}/_includes/components/${f}`)
+    const projectWebcPaths = projectWebcFiles.map((f) => `_includes/components/${f}`)
+    webcComponents = [...engineWebcFiles, ...projectWebcPaths, 'npm:@11ty/eleventy-img/*.webc']
+  } else if (fs.existsSync(engineWebcDir)) {
+    // In ejected projects, deduplicate by basename (preferring shallower user overrides like
+    // `_includes/components/object-card.webc` over nested engine copies) to prevent WebC collisions.
+    const allWebcFiles = collectFilesRecursive(engineWebcDir)
+      .filter((f) => f.endsWith('.webc'))
+      .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))
+    const seenNames = new Set()
+    const deduped = []
+    for (const rel of allWebcFiles) {
+      const base = path.basename(rel)
+      if (seenNames.has(base)) continue
+      seenNames.add(base)
+      deduped.push(engineRelativePosix === '.'
+        ? `_includes/components/${rel}`
+        : `${engineRelativePosix}/_includes/components/${rel}`)
+    }
+    webcComponents = [...deduped, 'npm:@11ty/eleventy-img/*.webc']
+  } else {
+    const webcComponentsGlob = engineRelativePosix === '.'
+      ? '_includes/components/**/*.webc'
+      : `${engineRelativePosix}/_includes/components/**/*.webc`
+    webcComponents = [webcComponentsGlob, 'npm:@11ty/eleventy-img/*.webc']
   }
-  webcComponents.push('npm:@11ty/eleventy-img/*.webc')
   eleventyConfig.addPlugin(pluginWebc, {
     components: webcComponents,
     transformData: {},
@@ -393,6 +419,8 @@ export default async function (eleventyConfig) {
   eleventyConfig.setDataFileBaseName('index')
   eleventyConfig.setDataFileSuffixes(['.data', ''])
 
+  const cacheBust = `?t=${Date.now()}`
+
   /**
    * In decoupled `.quire-engine/` projects, allow project-root `content/_computed/`
    * files to add custom global/computed data without disconnecting the engine's
@@ -414,11 +442,13 @@ export default async function (eleventyConfig) {
         const parsed = yaml.load(fs.readFileSync(fullPath, 'utf8'))
         eleventyConfig.addGlobalData(stem, parsed)
       } else if (ext === '.js' || ext === '.mjs') {
-        const mod = await import(pathToFileURL(fullPath).href)
+        const mod = await import(`${pathToFileURL(fullPath).href}${cacheBust}`)
         const exported = mod.default
         if (stem === 'eleventyComputed' && exported && typeof exported === 'object' && !Array.isArray(exported)) {
           for (const [key, value] of Object.entries(exported)) {
-            eleventyConfig.addGlobalData(`eleventyComputed.${key}`, value)
+            // Eleventy invokes function values passed to addGlobalData() as 0-arg factories,
+            // so wrap computed `(data) => ...` functions in a thunk `() => value`.
+            eleventyConfig.addGlobalData(`eleventyComputed.${key}`, typeof value === 'function' ? () => value : value)
           }
         } else if (exported !== undefined) {
           eleventyConfig.addGlobalData(stem, exported)
@@ -437,7 +467,7 @@ export default async function (eleventyConfig) {
   for (const configFile of ['quire.config.js', 'quire.config.mjs']) {
     const userConfigPath = path.join(projectRoot, configFile)
     if (fs.existsSync(userConfigPath)) {
-      const userConfigModule = await import(pathToFileURL(userConfigPath).href)
+      const userConfigModule = await import(`${pathToFileURL(userConfigPath).href}${cacheBust}`)
       const userPlugin = userConfigModule.default
       if (typeof userPlugin === 'function') {
         const result = await userPlugin(eleventyConfig, {

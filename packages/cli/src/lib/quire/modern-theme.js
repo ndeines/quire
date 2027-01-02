@@ -356,6 +356,7 @@ export const MODERN_CSS = `/* ==================================================
     margin: 1.5rem 0;
   }
 
+  .quire-contents-list.grid .table-of-contents-list,
   .quire-contents-list.grid > ol,
   .quire-contents-list.grid > ul {
     display: grid;
@@ -405,6 +406,7 @@ export const MODERN_CSS = `/* ==================================================
   }
 
   /* Catalogue entry (standard & side-by-side) */
+  .quire-entry .side-by-side,
   .quire-entry.side-by-side {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -412,10 +414,12 @@ export const MODERN_CSS = `/* ==================================================
   }
 
   @media (min-width: 960px) {
+    .quire-entry .side-by-side,
     .quire-entry.side-by-side {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
 
+    .quire-entry .side-by-side .quire-entry__image-wrap,
     .quire-entry.side-by-side .quire-entry__image-wrap {
       position: sticky;
       top: var(--quire-navbar-height);
@@ -544,8 +548,11 @@ export const MODERN_CSS = `/* ==================================================
     }
 
     .quire-page {
-      break-before: page;
       string-set: quire-page-title attr(data-footer-page-title);
+    }
+
+    .quire-page + .quire-page {
+      break-before: page;
     }
 
     .quire-cover,
@@ -566,6 +573,7 @@ export const MODERN_CSS = `/* ==================================================
       padding: 0;
     }
 
+    .quire-entry .side-by-side,
     .quire-entry.side-by-side {
       display: block;
     }

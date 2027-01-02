@@ -191,20 +191,51 @@ export function detectDecoupledEngineCustomizations(cwd, engineDir, targetEngine
     }
   }
 
-  // 2. Check git working-tree modifications/untracked files inside `.quire-engine/`
+  // 2. Check git working-tree modifications/untracked files AND committed post-install edits inside `.quire-engine/`
   if (fs.existsSync(path.join(cwd, '.git'))) {
     try {
       const out = fs.existsSync(engineDir)
         ? execaSync('git', ['status', '--porcelain', '--', ENGINE_DIR_NAME], { cwd }).stdout
         : ''
       for (const rawLine of out.split(/\r?\n/)) {
-        const trimmed = rawLine.trim()
-        if (!trimmed) continue
-        const fileRel = trimmed.slice(3).trim().replace(/^"|"$/g, '')
+        if (!rawLine || rawLine.length < 4) continue
+        const fileRel = rawLine.slice(3).trim().replace(/^"|"$/g, '')
         if (!fileRel || fileRel.includes('node_modules')) continue
         if (!seen.has(fileRel)) {
           seen.add(fileRel)
           customized.push({ path: fileRel, reason: 'modified or untracked in git' })
+        }
+      }
+
+      // Also detect committed user edits to `.quire-engine/` made after the most recent engine install/update commit
+      const logOut = execaSync(
+        'git',
+        ['log', '--format=%H\t%s', '-n', '20', '--', ENGINE_DIR_NAME],
+        { cwd }
+      ).stdout
+      const engineCommits = logOut
+        .split(/\r?\n/)
+        .filter(Boolean)
+        .map((line) => {
+          const [hash, ...rest] = line.split('\t')
+          return { hash, subject: rest.join('\t') }
+        })
+      const lastManagedIdx = engineCommits.findIndex((c) =>
+        /Adds `@thegetty\/quire-11ty` files|Update Quire engine|Migrate Quire engine/i.test(c.subject)
+      )
+      if (lastManagedIdx > 0) {
+        const baseCommit = engineCommits[lastManagedIdx].hash
+        const diffOut = execaSync(
+          'git',
+          ['diff', '--name-only', `${baseCommit}..HEAD`, '--', ENGINE_DIR_NAME],
+          { cwd }
+        ).stdout
+        for (const rel of diffOut.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)) {
+          if (rel.includes('node_modules') || rel.endsWith('package-lock.json')) continue
+          if (!seen.has(rel)) {
+            seen.add(rel)
+            customized.push({ path: rel, reason: 'committed edit inside .quire-engine/' })
+          }
         }
       }
     } catch {

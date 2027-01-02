@@ -229,7 +229,9 @@ export default async function (eleventyConfig, collections, content) {
       { ...pageCiteData, accessed: accessedDate },
       { page, context: 'page', type: 'mla' }
     )
-    const mla = String(rawMla || '').replace(/Accessed\s+DD\s+Mon\.\s+YYYY\.?/i, `Accessed ${accessedDate}.`)
+    const mla = String(rawMla || '')
+      .replace(/<span[^>]*class="cite-current-date"[^>]*>[^<]*<\/span>/gi, accessedDate)
+      .replace(/Accessed\s+DD\s+Mon\.\s+YYYY\.?/i, `Accessed ${accessedDate}.`)
     const pageCitations = {
       chicago: citation({ context: 'page', page, type: 'chicago' }),
       mla
@@ -308,8 +310,9 @@ export default async function (eleventyConfig, collections, content) {
   // prefix footnote attributes to prevent duplicates
   prefixFootnotes(sectionElement, pageId)
 
-  // Final cleanups: remove non-pdf content, remove image leading slashes, slugify it all
+  // Final cleanups: remove non-pdf content, web-only scripts, image leading slashes, slugify it all
   filterOutputs(sectionElement, 'pdf')
+  sectionElement.querySelectorAll('script').forEach((el) => el.remove())
   trimLeadingSeparator(sectionElement)
   slugifyIds(sectionElement)
   replaceAccordions(sectionElement)

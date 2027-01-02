@@ -44,7 +44,9 @@ export default class Tiler {
       ({ ext, name } = path.parse(inputPath))
     }
 
-    if (!this.supportedExtensions.includes(ext)) {
+    const normalizedExt = ext.toLowerCase()
+    const normalizedSupported = this.supportedExtensions.map((item) => item.toLowerCase())
+    if (!normalizedSupported.includes(normalizedExt)) {
       throw new Error(`Image file of type '${ext}' is not supported. Supported file types are: ${this.supportedExtensions.join(', ')}`)
     }
 
@@ -70,7 +72,7 @@ export default class Tiler {
     }
 
     if (this.debugLog) logger.debug(`tiling '${inputPath}'`)
-    const format = this.formats.find(({ input }) => input.includes(ext))
+    const format = this.formats.find(({ input }) => input.some((item) => item.toLowerCase() === normalizedExt))
 
     return sharp(imagePathOrBuf)
       .toFormat(format.output.replace('.', ''))

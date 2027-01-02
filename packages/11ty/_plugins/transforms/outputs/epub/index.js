@@ -1,3 +1,4 @@
+import { buildLocalFontFaces } from '../../../../_includes/components/theme-styles.js'
 import fs from 'fs-extra'
 import { getSassOptions } from '#lib/sass/index.js'
 import manifestFactory from './manifest.js'
@@ -30,7 +31,7 @@ export default (eleventyConfig, collections) => {
     write('manifest.json', JSON.stringify(manifest))
 
     /**
-     * Compile or read EPUB styles (and append any self-hosted local_fonts from theme.yaml)
+     * Compile or read EPUB styles (and prepend any self-hosted local_fonts from theme.yaml)
      */
     const plainCssPath = path.resolve(eleventyConfig.directoryAssignments.input, assetsDir, 'styles', 'epub.css')
     const stylesPath = path.resolve(eleventyConfig.directoryAssignments.input, assetsDir, 'styles', 'epub.scss')
@@ -45,6 +46,15 @@ export default (eleventyConfig, collections) => {
     const themeLocalFonts = Array.isArray(eleventyConfig.globalData?.theme?.typography?.local_fonts)
       ? eleventyConfig.globalData.theme.typography.local_fonts
       : []
+
+    if (themeLocalFonts.length > 0) {
+      // `epub.css` lives inside `_assets/epub.css`, so font URLs are relative (`fonts/...`)
+      const fontFaces = buildLocalFontFaces(themeLocalFonts, { forPrint: true })
+        .map((rule) => rule.replace(/url\("_assets\/fonts\//g, 'url("fonts/'))
+      if (fontFaces.length > 0) {
+        epubCss = `${fontFaces.join('\n')}\n\n${epubCss}`
+      }
+    }
 
     if (epubCss) {
       write(path.join(assetsDir, 'epub.css'), epubCss)

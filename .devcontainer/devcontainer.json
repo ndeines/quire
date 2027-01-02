@@ -1,7 +1,7 @@
 {
   "name": "Quire Digital Publishing Sandbox",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
-  "postCreateCommand": "npm install --no-package-lock && npm link --workspace=packages/cli",
+  "postCreateCommand": "npm install --no-package-lock && npm link --workspace=packages/cli && npx --yes puppeteer browsers install chrome || true",
   "forwardPorts": [4040, 8080],
   "portsAttributes": {
     "4040": {
@@ -28,6 +28,7 @@
           "./packages/cli/schemas/config.schema.json": ["**/content/_data/config.yaml"],
           "./packages/cli/schemas/objects.schema.json": ["**/content/_data/objects.yaml"],
           "./packages/cli/schemas/figures.schema.json": ["**/content/_data/figures.yaml"],
+          "./packages/cli/schemas/references.schema.json": ["**/content/_data/references.yaml"],
           "./packages/cli/schemas/theme.schema.json": ["**/content/_data/theme.yaml"],
           "./packages/cli/schemas/outline.schema.json": ["**/content/_data/outline.yaml"]
         }

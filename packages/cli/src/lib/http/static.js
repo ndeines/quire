@@ -76,7 +76,14 @@ export function resolveStaticPath(siteRoot, rawUrl = '/') {
 export function streamStaticFile(res, filePath) {
   const ext = path.extname(filePath).toLowerCase()
   const contentType = MIME_TYPES[ext] || 'application/octet-stream'
-  res.writeHead(200, { 'Content-Type': contentType })
+  const headers = {
+    'Content-Type': contentType,
+    'X-Content-Type-Options': 'nosniff',
+  }
+  if (ext === '.svg') {
+    headers['Content-Security-Policy'] = 'default-src \'none\'; sandbox'
+  }
+  res.writeHead(200, headers)
   const stream = fs.createReadStream(filePath)
   stream.on('error', () => {
     if (!res.headersSent) {

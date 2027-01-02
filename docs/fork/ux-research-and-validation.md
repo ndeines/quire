@@ -104,3 +104,20 @@ After merging Phase 7 (PR #7), we re-ran all 4 non-developer personas **and** em
 | **Liam Kowalski** | CLI & OSS Maintainer | **`7.2 / 10`** | E3 pipelines, E1 schema parity CI tests, `docs/fork/` papertrail, fast workspace unit tests. | Studio `POST`/`DELETE /api/objects` path traversal & chunked UTF-8 corruption *(fixed in 8A)*; `__dirname` ESM crash on relative local starters *(fixed in 8A)*; missing root `npm run lint` / PR CI / `Command.js` `{ choices }` *(8C)*. |
 | **Sora Takahashi** | Principal SSG Architect | **`7.0 / 10`** | 97.8% smaller Web CSS & 25.3% faster cold builds under `--modern-css`, Eleventy 3.2 + Vite 6 + ESLint 10. | `quire update` breaking `--modern-css` builds *(fixed in 8A)*; `:root` CSS variable cascade inversion vs. `theme.yaml` *(8B)*; zero `.quire-engine/` extensibility hooks (`4.5/10`, *8C*). |
 
+---
+
+## Part 4: Post-Phase-8C Experienced Developer DX Re-Evaluation (Wave 2)
+
+After merging Phases 8A, 8B, and 8C (PRs #8–#9, `abf9012`), we re-ran the exact same four senior engineers on `main` using the same 5-dimension rubric:
+
+| Panelist | Discipline | Onboarding | Dev Loop | Extensibility | Output/Stds | Maintainability | Wave 1 (PR #7) | **Wave 2 (PR #9)** | **Delta** |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Liam Kowalski** | CLI & OSS Maintainer | `8.5` | `8.6` | `9.0` | `9.0` | `8.2` | `7.2` | **`8.7 / 10`** | **`+1.5`** |
+| **Devon Brooks** | Print & EPUB Systems | `8.8` | `8.7` | `8.8` | `7.8` | `9.1` | `7.4` | **`8.5 / 10`** | **`+1.1`** |
+| **Sora Takahashi** | Principal SSG Architect | `8.7` | `8.2` | `7.2` | `8.0` | `8.6` | `7.0` | **`8.1 / 10`** | **`+1.1`** |
+| **Amina Osei** | Museum Tech Lead & IIIF | `9.0` | `8.4` | `7.5` | `7.6` | `7.9` | `7.2` | **`8.1 / 10`** | **`+0.9`** |
+| **Panel B Average** | **Experienced Developer DX** | **`8.75`** | **`8.48`** | **`8.13`** | **`8.10`** | **`8.45`** | **`7.20`** | **`8.35 / 10`** | **`+1.15`** |
+
+All remaining Wave 2 integration edge cases (`getValidLayouts` custom root layouts, `eleventyComputed.js` function thunks + eject merge, WebC override deduplication, blank PDF Page 1, SVG sandbox CSP in `streamStaticFile()`, split-cover date regex, `demo --author`, committed `.quire-engine/` edit detection, and deploy template split-brain) plus the Phase 8D IIIF 3.0 & standalone CVE backlog were immediately remediated in **PR #10**.
+
+

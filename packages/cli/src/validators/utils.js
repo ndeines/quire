@@ -288,14 +288,23 @@ export function listMarkdownFiles(dir, files = []) {
  */
 function getValidLayouts(rootDir) {
   const engineRoot = getEleventyRoot(rootDir)
-  const layoutsDir = path.join(engineRoot, '_layouts')
-  if (!fs.existsSync(layoutsDir)) return null
+  const layoutDirs = [path.join(engineRoot, '_layouts')]
+  const rootLayoutsDir = path.join(rootDir, '_layouts')
+  if (rootLayoutsDir !== layoutDirs[0] && fs.existsSync(rootLayoutsDir)) {
+    layoutDirs.push(rootLayoutsDir)
+  }
+
+  const existingDirs = layoutDirs.filter((dir) => fs.existsSync(dir))
+  if (existingDirs.length === 0) return null
+
   const names = new Set()
-  for (const entry of fs.readdirSync(layoutsDir)) {
-    if (entry === 'README.md') continue
-    names.add(entry)
-    // Strip extension (.liquid, .webc, .11ty.js, .njk, etc.)
-    names.add(entry.replace(/(\.11ty\.js|\.[^.]+)$/, ''))
+  for (const layoutsDir of existingDirs) {
+    for (const entry of fs.readdirSync(layoutsDir)) {
+      if (entry === 'README.md') continue
+      names.add(entry)
+      // Strip extension (.liquid, .webc, .11ty.js, .njk, etc.)
+      names.add(entry.replace(/(\.11ty\.(?:js|cjs|mjs)|\.[^.]+)$/, ''))
+    }
   }
   return names
 }

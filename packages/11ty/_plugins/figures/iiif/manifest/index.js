@@ -84,6 +84,7 @@ export default class Manifest {
               {
                 '@context': 'http://iiif.io/api/image/2/context.json',
                 '@id': info,
+                '@type': 'ImageService2',
                 profile: 'level0',
                 protocol: 'http://iiif.io/api/image'
               }
@@ -127,6 +128,7 @@ export default class Manifest {
         {
           '@context': 'http://iiif.io/api/image/2/context.json',
           '@id': info,
+          '@type': 'ImageService2',
           profile: 'level0',
           protocol: 'http://iiif.io/api/image'
         }
@@ -142,7 +144,8 @@ export default class Manifest {
   async toJSON () {
     const manifest = builder.createManifest(this.figure.manifestId, (manifest) => {
       if (this.figure.isSequence) {
-        manifest.addBehavior(['continuous', 'sequence'])
+        manifest.addBehavior('continuous')
+        manifest.addBehavior('sequence')
       }
       manifest.addLabel(this.figure.label, this.locale)
       CanvasBuilder.create(manifest, {

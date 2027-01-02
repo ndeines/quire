@@ -11,12 +11,14 @@
   `pages` is an array of `section` elements from each PDF-having page in the publication.
   {% endcomment %}
 
-  {% icons %}
-  {% iconscc %}
-
   {% for page in pages %}
     {{ page.sectionElement }}
   {% endfor %}
+
+  <div style="display:none" aria-hidden="true">
+    {% icons %}
+    {% iconscc %}
+  </div>
 
   </body>
 </html>

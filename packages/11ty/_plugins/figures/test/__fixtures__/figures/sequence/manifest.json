@@ -3,10 +3,8 @@
   "id": "http://localhost:8080/iiif/rotating/manifest.json",
   "type": "Manifest",
   "behavior": [
-    [
-      "continuous",
-      "sequence"
-    ]
+    "continuous",
+    "sequence"
   ],
   "label": {
     "en": [

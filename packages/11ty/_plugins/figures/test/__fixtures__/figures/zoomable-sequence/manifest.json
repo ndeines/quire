@@ -3,10 +3,8 @@
   "id": "http://localhost:8080/iiif/rotating/manifest.json",
   "type": "Manifest",
   "behavior": [
-    [
-      "continuous",
-      "sequence"
-    ]
+    "continuous",
+    "sequence"
   ],
   "label": {
     "en": [
@@ -44,6 +42,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/001/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -84,6 +83,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/003/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -124,6 +124,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/005/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -164,6 +165,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/007/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -204,6 +206,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/009/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -244,6 +247,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/011/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -284,6 +288,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/013/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -324,6 +329,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/015/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -364,6 +370,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/017/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -404,6 +411,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/019/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -444,6 +452,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/021/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -484,6 +493,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/023/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -524,6 +534,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/025/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -564,6 +575,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/027/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -604,6 +616,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/029/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -644,6 +657,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/031/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -684,6 +698,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/033/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -724,6 +739,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/035/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -764,6 +780,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/037/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -804,6 +821,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/039/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -844,6 +862,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/041/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -884,6 +903,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/043/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -924,6 +944,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/045/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -964,6 +985,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/047/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1004,6 +1026,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/049/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1044,6 +1067,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/051/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1084,6 +1108,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/053/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1124,6 +1149,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/055/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1164,6 +1190,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/057/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1204,6 +1231,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/059/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1244,6 +1272,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/061/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1284,6 +1313,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/063/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1324,6 +1354,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/065/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1364,6 +1395,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/067/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1404,6 +1436,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/069/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1444,6 +1477,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/071/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1484,6 +1518,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/073/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1524,6 +1559,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/075/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1564,6 +1600,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/077/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1604,6 +1641,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/079/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1644,6 +1682,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/081/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1684,6 +1723,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/083/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1724,6 +1764,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/085/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1764,6 +1805,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/087/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1804,6 +1846,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/089/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1844,6 +1887,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/091/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1884,6 +1928,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/093/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1924,6 +1969,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/095/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -1964,6 +2010,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/097/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2004,6 +2051,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/099/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2044,6 +2092,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/101/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2084,6 +2133,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/103/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2124,6 +2174,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/105/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2164,6 +2215,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/107/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2204,6 +2256,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/109/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2244,6 +2297,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/111/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2284,6 +2338,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/113/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2324,6 +2379,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/115/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2364,6 +2420,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/117/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2404,6 +2461,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/119/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2444,6 +2502,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/121/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2484,6 +2543,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/123/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2524,6 +2584,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/125/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2564,6 +2625,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/127/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2604,6 +2666,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/129/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2644,6 +2707,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/131/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2684,6 +2748,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/133/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2724,6 +2789,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/135/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2764,6 +2830,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/137/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2804,6 +2871,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/139/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2844,6 +2912,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/141/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2884,6 +2953,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/143/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2924,6 +2994,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/145/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -2964,6 +3035,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/147/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3004,6 +3076,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/149/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3044,6 +3117,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/151/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3084,6 +3158,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/153/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3124,6 +3199,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/155/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3164,6 +3240,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/157/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3204,6 +3281,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/159/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3244,6 +3322,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/161/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3284,6 +3363,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/163/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3324,6 +3404,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/165/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3364,6 +3445,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/167/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3404,6 +3486,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/169/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3444,6 +3527,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/171/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3484,6 +3568,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/173/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3524,6 +3609,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/175/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3564,6 +3650,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/177/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
@@ -3604,6 +3691,7 @@
                   {
                     "@context": "http://iiif.io/api/image/2/context.json",
                     "@id": "http://localhost:8080/iiif/rotating/179/tiles/info.json",
+                    "@type": "ImageService2",
                     "profile": "level0",
                     "protocol": "http://iiif.io/api/image"
                   }
