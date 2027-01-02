@@ -87,13 +87,13 @@ Quire is built around [Eleventy](https://www.11ty.dev/) (v3.2+) and [Vite](https
 
 | Option            | Result                                  |
 | ----------------- | --------------------------------------- |
-| `-V, --version`   | Output the version number               |
+| `-v, --version`   | Output the version number               |
 | `-h, --help`      | Output usage information                |
 
 | Command | Result |
 | --- | --- |
 | `new [projectPath]` | Interactive wizard to create a new Quire book (`--template blank\|monograph\|catalogue\|demo`, `--modern-css`, `--eject`) |
-| `studio` | Launch the local visual authoring companion backed 100% by plain-text Markdown & YAML |
+| `studio` | Launch the local visual authoring companion backed 100% by plain-text Markdown & YAML (`--no-open`) |
 | `preview` | Run the live Eleventy/Vite preview server |
 | `build` | Build the static HTML publication into `_site/` |
 | `export` | Validate and generate Web, EPUB 3.0, and PDF in a single command (`--formats web,epub,pdf`) |
@@ -103,7 +103,8 @@ Quire is built around [Eleventy](https://www.11ty.dev/) (v3.2+) and [Vite](https
 | `add <page\|artwork>` | Safely scaffold a new page or atomically sync image, `figures.yaml`, `objects.yaml`, and catalogue entry |
 | `doctor` | Diagnose Node, Git, PDF browser, and current publication health in plain English |
 | `update` | Safely update `.quire-engine/` (`--check`, `--migrate`, `--dry-run`) with automatic customization backups |
-| `server` | Serve built `_site/` locally for final review |
+| `eject` | Promote a decoupled `.quire-engine/` project to full project-root ownership (`--dry-run`, `--force`) |
+| `server` | Serve built `_site/` locally for final review (`--no-open`) |
 | `deploy` | Generate a GitHub Pages workflow (matching your active Git branch) and `.devcontainer` config |
 | `info` | Read-only diagnostic summary of project layout and engine/CLI versions |
 | `clean` | Remove generated build outputs |

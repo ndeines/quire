@@ -153,4 +153,9 @@ test('buildThemeCss emits --quire-print-base-font-size and object-card.webc uses
   t.true(cardSource.includes('var(--quire-background-color'))
   t.true(cardSource.includes('var(--quire-accent-color'))
   t.true(cardSource.includes('var(--quire-text-color'))
+
+  const pdfLayout = fs.readFileSync(path.resolve(__dirname, '../_layouts/pdf.liquid'), 'utf8')
+  const pdfCoverLayout = fs.readFileSync(path.resolve(__dirname, '../_layouts/pdf-cover-page.liquid'), 'utf8')
+  t.true(pdfLayout.includes('<meta charset="utf-8" />'))
+  t.true(pdfCoverLayout.includes('<meta charset="utf-8" />'))
 })
