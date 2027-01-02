@@ -14,11 +14,14 @@ const logger = chalkFactory('lightbox:styles')
  * @return     {Function} 11ty component returning a slotted `style` tag
  */
 export default function (eleventyConfig) {
+  const plainLightboxPath = path.resolve('content/_assets/styles/components/q-lightbox.css')
   const lightboxStylesPath = path.resolve('content/_assets/styles/components/q-lightbox.scss')
 
   let lightboxCSS = { css: '' }
 
-  if (!fs.existsSync(lightboxStylesPath)) {
+  if (fs.existsSync(plainLightboxPath)) {
+    lightboxCSS = { css: fs.readFileSync(plainLightboxPath, 'utf8') }
+  } else if (!fs.existsSync(lightboxStylesPath)) {
     logger.warn(`q-lightbox component styles were not found at ${lightboxStylesPath}, this may cause the lightbox to behave unexpectedly.`)
   } else {
     lightboxCSS = sass.compile(lightboxStylesPath, getSassOptions())

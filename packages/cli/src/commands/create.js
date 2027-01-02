@@ -1,4 +1,5 @@
 import { ARCHETYPES, applyArchetype, slugifyName } from '#src/lib/quire/archetypes.js'
+import { applyModernCssTheme } from '#src/lib/quire/modern-theme.js'
 import Command from '#src/Command.js'
 import boxen from 'boxen'
 import chalk from 'chalk'
@@ -33,6 +34,7 @@ export default class CreateCommand extends Command {
       [ '--title <title>', 'publication title' ],
       [ '--subtitle <subtitle>', 'publication subtitle' ],
       [ '--author <name>', 'primary author or curator name' ],
+      [ '--modern-css', 'use modern, Bulma-free CSS-variables theme (zero Sass)', false ],
       [ '-y', '--yes', 'skip interactive setup prompts and use defaults', false ],
       [ '--quire-path <path>', 'local path to quire-11ty package' ],
       [ '--quire-version <version>', 'quire-11ty version to install' ],
@@ -152,11 +154,20 @@ export default class CreateCommand extends Command {
       const quireVersion = await quire.initStarter(starter, projectPath, options)
       await quire.installInProject(projectPath, quireVersion, options)
 
-      if (setup.template !== 'demo' || setup.title || setup.subtitle) {
+      const appliedArchetype = setup.template !== 'demo' || setup.title || setup.subtitle
+      if (appliedArchetype) {
         applyArchetype(projectPath, setup)
+      }
+      if (options.modernCss) {
+        applyModernCssTheme(projectPath)
+      }
+      if (appliedArchetype || options.modernCss) {
         try {
           if (fs.existsSync(path.join(projectPath, '.git'))) {
-            await git.cwd(projectPath).add(['-A']).commit(`Apply "${setup.template}" publication template`)
+            const msg = options.modernCss
+              ? `Apply "${setup.template}" template with modern CSS theme`
+              : `Apply "${setup.template}" publication template`
+            await git.cwd(projectPath).add(['-A']).commit(msg)
           }
         } catch {
           // Non-fatal if git commit is unavailable in mocked/test environments

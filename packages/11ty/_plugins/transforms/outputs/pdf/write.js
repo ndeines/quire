@@ -66,37 +66,58 @@ export default function (eleventyConfig) {
       }
     }
 
-    const sassOptions = getSassOptions()
-
     const fontsDir = path.join(inputDir, '_assets', 'fonts')
     const stylesDir = path.join(inputDir, '_assets', 'styles')
-    const fontsFile = path.resolve(fontsDir, 'index.scss')
+    const fontsScssFile = path.resolve(fontsDir, 'index.scss')
+    const fontsCssFile = path.resolve(fontsDir, 'index.css')
     const appFile = path.resolve(stylesDir, 'application.scss')
+    const modernFile = path.resolve(stylesDir, 'modern.css')
+    const printCssFile = path.resolve(stylesDir, 'print.css')
     const customFile = path.resolve(stylesDir, 'custom.css')
 
-    if (!fs.existsSync(fontsFile) && !fs.existsSync(appFile) && !fs.existsSync(customFile)) {
+    const useModernCss = fs.existsSync(modernFile) && !fs.existsSync(appFile)
+
+    if (!useModernCss && !fs.existsSync(fontsScssFile) && !fs.existsSync(appFile) && !fs.existsSync(customFile)) {
       logger.debug(`Skipping pdf.css compilation: no stylesheets found under ${inputDir}`)
       return
     }
 
     try {
-      const fontsCss = fs.existsSync(fontsFile)
-        ? sass.compile(fontsFile, sassOptions).css.replaceAll('/_assets', '_assets')
-        : ''
-      const applicationCss = fs.existsSync(appFile)
-        ? sass.compile(appFile, sassOptions).css
-        : ''
-      const customCss = fs.existsSync(customFile)
-        ? sass.compile(customFile, sassOptions).css
-        : ''
+      let baseCss = ''
+      if (useModernCss) {
+        const fontsCss = fs.existsSync(fontsCssFile)
+          ? fs.readFileSync(fontsCssFile, 'utf8').replaceAll('/_assets', '_assets')
+          : ''
+        const modernCss = fs.readFileSync(modernFile, 'utf8')
+        const printCss = fs.existsSync(printCssFile)
+          ? fs.readFileSync(printCssFile, 'utf8')
+          : ''
+        const customCss = fs.existsSync(customFile)
+          ? fs.readFileSync(customFile, 'utf8')
+          : ''
+        baseCss = [fontsCss, modernCss, printCss, customCss].filter(Boolean).join('\n')
+      } else {
+        const sassOptions = getSassOptions()
+        const fontsCss = fs.existsSync(fontsScssFile)
+          ? sass.compile(fontsScssFile, sassOptions).css.replaceAll('/_assets', '_assets')
+          : ''
+        const applicationCss = fs.existsSync(appFile)
+          ? sass.compile(appFile, sassOptions).css
+          : ''
+        const customCss = fs.existsSync(customFile)
+          ? sass.compile(customFile, sassOptions).css
+          : ''
+        baseCss = fontsCss + applicationCss + customCss
+      }
+
       const theme = eleventyConfig.globalData?.theme
       const fontImport = getThemeFontImport(theme)
       const themeCss = buildThemeCss(theme, { forPrint: true, includeFontImport: false })
       const fontHeader = fontImport ? `${fontImport}\n` : ''
       const themeFooter = themeCss ? `\n/* Quire theme.yaml overrides */\n${themeCss}\n` : ''
-      writeArtifact('pdf.css', fontHeader + fontsCss + applicationCss + customCss + themeFooter)
+      writeArtifact('pdf.css', fontHeader + baseCss + themeFooter)
     } catch (error) {
-      logger.error(`Eleventy transform for PDF error compiling SASS. Error message: ${error}`)
+      logger.error(`Eleventy transform for PDF error compiling styles. Error message: ${error}`)
       throw error
     }
   }
