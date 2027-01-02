@@ -101,5 +101,18 @@ Every phase on `ndeines/quire` requires:
 | 7 | **Update Safety** | Committed `.quire-engine/` edit detection & backup on `quire update` | **PASS** | Detected committed edit to `.quire-engine/_layouts/page.liquid` and archived verbatim to `.quire-migration-backup/<timestamp>/.quire-engine/` |
 | 8 | **Hygiene** | Repository `git status` | **PASS** | Working tree clean |
 
+### Phase 9A Design System Parity QA Session (PR #11 — 6 / 6 PASS, 0 FAIL)
+*Branch: `phase-9a-modern-css-design-system` (plus post-QA 1-line `@media screen` scoping fix for dark-mode `Ctrl+P` link contrast)*
+
+| # | Area | Check | Verdict | Exact Evidence & Metrics |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | **CI & Audit** | Root `npm run lint`, `npm run test:unit`, `npm audit --audit-level=high` | **PASS** | `0` lint errors; **149/149 tests passing** (**79** CLI AVA + **59** 11ty AVA + **11** IIIF manifest); `0` vulnerabilities |
+| 2 | **Dark-Mode Modern Build** | Dark `theme.yaml` (`cover_text`, derived tokens, `object-filters.webc`, `pdf.css` luminance guard) | **PASS** | `quire validate` & `quire build` exit `0` (`_site/_assets/index.css` `22.37 KB`); `color-scheme: dark`, `color-mix()` derived border/muted, `0` stray `</option>;`, inline `lightboxStyles()`, `pdf.css` `@media print` emits `#111111` text & `#222222` accent (zero `#eceef2`/`#d4a373`) |
+| 3 | **Dark-Mode EPUB 3.0** | `quire epub` typography & scholarly rules | **PASS** | Exit `0` (`37.7 KB`); `ops/_assets/epub.css` cascades `theme.yaml` `'Inter'` body / `'Newsreader'` heading fonts alongside `th, td` and `.footnotes` |
+| 4 | **Headless Chromium DOM** | Playwright desktop (`1440×900`) & mobile (`390×844`) across `/`, `/catalogue/`, `/catalogue/1/` | **PASS** | `6/6` viewport×route checks: `0` console/page errors, **`0px` horizontal overflow** (`1440/1440`, `390/390`), `<q-modal>` `display: none`, cover H1 `#fdfcf8`, `.quire-menu__close` & `Escape` toggle `aria-expanded` cleanly |
+| 5 | **Legacy Sass Regression** | Monograph build WITHOUT `--modern-css` | **PASS** | `quire build` exit `0`, zero Sass errors (`308.21 KB`), `<main id="main"` & `.quire-menu__close` intact |
+| 6 | **Hygiene** | Temp workspace cleanup & `git status` | **PASS** | Temporary QA directories removed; clean branch state |
+
+
 
 

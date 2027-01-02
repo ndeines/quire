@@ -12,12 +12,15 @@
         "background": { "type": ["string", "null"] },
         "secondary_background": { "type": ["string", "null"] },
         "text": { "type": ["string", "null"] },
+        "muted": { "type": ["string", "null"] },
+        "border": { "type": ["string", "null"] },
         "navbar": { "type": ["string", "null"] },
         "navbar_text": { "type": ["string", "null"] },
         "menu": { "type": ["string", "null"] },
         "menu_text": { "type": ["string", "null"] },
         "cover_start": { "type": ["string", "null"] },
-        "cover_end": { "type": ["string", "null"] }
+        "cover_end": { "type": ["string", "null"] },
+        "cover_text": { "type": ["string", "null"] }
       }
     },
     "typography": {

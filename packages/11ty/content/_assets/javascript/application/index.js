@@ -28,17 +28,20 @@ import '../custom.js'
  */
 window.toggleMenu = () => {
   const menu = document.getElementById('site-menu')
+  const menuButton = document.getElementById('quire-controls-menu-button')
   const catalogEntryImage = document.querySelector(
     '.side-by-side > .quire-entry__image-wrap > .quire-entry__image'
   )
-  const menuAriaStatus = menu.getAttribute('aria-expanded')
-  menu.classList.toggle('is-expanded', !menu.classList.contains('is-expanded'))
-  if (menuAriaStatus === 'true') {
-    catalogEntryImage && catalogEntryImage.classList.remove('menu_open')
-    menu.setAttribute('aria-expanded', 'false')
-  } else {
+  const isExpanding = !menu.classList.contains('is-expanded')
+  menu.classList.toggle('is-expanded', isExpanding)
+  menu.setAttribute('aria-expanded', isExpanding ? 'true' : 'false')
+  if (menuButton) {
+    menuButton.setAttribute('aria-expanded', isExpanding ? 'true' : 'false')
+  }
+  if (isExpanding) {
     catalogEntryImage && catalogEntryImage.classList.add('menu_open')
-    menu.setAttribute('aria-expanded', 'true')
+  } else {
+    catalogEntryImage && catalogEntryImage.classList.remove('menu_open')
   }
 }
 
@@ -108,6 +111,32 @@ function setupCustomScrollToHash () {
   })
 }
 
+function setupDismissalHandlers () {
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return
+    const search = document.getElementById('js-search')
+    if (search && search.classList.contains('is-active')) {
+      window.toggleSearch()
+      return
+    }
+    const menu = document.getElementById('site-menu')
+    if (menu && menu.classList.contains('is-expanded')) {
+      window.toggleMenu()
+      const menuButton = document.getElementById('quire-controls-menu-button')
+      menuButton && menuButton.focus()
+    }
+  })
+
+  document.addEventListener('click', (event) => {
+    const menu = document.getElementById('site-menu')
+    if (!menu || !menu.classList.contains('is-expanded')) return
+    const target = event.target
+    if (!(target instanceof Element)) return
+    if (target.closest('#site-menu') || target.closest('#quire-controls-menu-button')) return
+    window.toggleMenu()
+  })
+}
+
 /**
  * globalSetup
  * @description Initial setup on first page load.
@@ -124,6 +153,7 @@ function globalSetup () {
 
   loadSearchData()
   setupCustomScrollToHash()
+  setupDismissalHandlers()
 }
 
 /**
@@ -188,7 +218,7 @@ function setDate () {
 * @param {number} container margin
 */
 function setPositionInContainer (el, container) {
-  const margin = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--gap'))
+  const margin = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--gap'), 10) || 8
   const elRect = el.getBoundingClientRect()
   const containerRect = container.getBoundingClientRect()
 

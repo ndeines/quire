@@ -9,8 +9,7 @@
     <div class="collapsible__controls">
       <div webc:if="hasFilters($data)" class="object-filters__controls">
         <button class="object-filters__button object-filters__button--primary" data-control-apply>Apply Filters</button>
-        <button class
-="object-filters__button" data-control-reset>Reset</button>
+        <button class="object-filters__button" data-control-reset>Reset</button>
       </div>
     </div>
   </section>
@@ -362,7 +361,7 @@ section.object-cards {
 .collapsible .collapsible__toggle {
   position: relative;
   left: 50%;
-  background: linear-gradient(0deg, rgba(238,242,243,1) 0%, rgba(238,242,243,1) 33%, rgba(238,242,243,0) 100%);
+  background: linear-gradient(0deg, var(--quire-secondary-background-color, #eef2f3) 0%, var(--quire-secondary-background-color, #eef2f3) 33%, transparent 100%);
   height: 2em;
   width: 100%;
   z-index: 1;
@@ -394,10 +393,10 @@ section.object-cards {
   bottom: 0;
   left: 50%;
   display: inline-block;
-  background: #d0dbde;
-  padding: 0.2em 0.5em;
-  border-radius: 2px;
-  color: rgb(51, 51, 51);
+  background: var(--quire-border-color, #d0dbde);
+  padding: 0.2em 0.6em;
+  border-radius: 3px;
+  color: var(--quire-text-color, rgb(51, 51, 51));
   font-size: 75%;
   transform: translate(-50%, 0);
   transition-property: background color;
@@ -406,8 +405,8 @@ section.object-cards {
 }
 
 .collapsible .collapsible__toggle:hover::before {
-  background: rgb(51, 51, 51);
-  color: white;
+  background: var(--quire-accent-color, rgb(51, 51, 51));
+  color: #ffffff;
 }
 
 .collapsible .collapsible__checkbox:not(:checked) ~ .collapsible__toggle::before {
@@ -433,20 +432,20 @@ section.object-cards {
 
 .collapsible .collapsible__checkbox:not(:checked) ~ .collapsible__toggle::after {
   bottom: 0;
-  border-top: 0.3em solid #d0dbde;
+  border-top: 0.3em solid var(--quire-border-color, #d0dbde);
 }
 
 .collapsible .collapsible__checkbox:not(:checked) ~ .collapsible__toggle:hover::after {
-  border-top-color: rgb(51, 51, 51);
+  border-top-color: var(--quire-accent-color, rgb(51, 51, 51));
 }
 
 .collapsible .collapsible__checkbox:checked ~ .collapsible__toggle::after {
   top: 0;
-  border-bottom: 0.3em solid #d0dbde;
+  border-bottom: 0.3em solid var(--quire-border-color, #d0dbde);
 }
 
 .collapsible .collapsible__checkbox:checked ~ .collapsible__toggle:hover::after {
-  border-bottom-color: rgb(51, 51, 51);
+  border-bottom-color: var(--quire-accent-color, rgb(51, 51, 51));
 }
 
 .collapsible__panel {
@@ -478,6 +477,8 @@ section.object-cards {
 }
 
 @media print {
-  .object-cards: margin: 0;
+  .object-cards {
+    margin: 0;
+  }
 }
 </style>

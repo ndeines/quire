@@ -9,6 +9,7 @@ import { html } from '#lib/common-tags/index.js'
  */
 export default function (eleventyConfig, { page }) {
   const lightboxData = eleventyConfig.getFilter('lightboxData')
+  const lightboxStyles = eleventyConfig.getFilter('lightboxStyles')
   const lightboxUI = eleventyConfig.getFilter('lightboxUI')
 
   return async function (figures = page.figures) {
@@ -16,6 +17,7 @@ export default function (eleventyConfig, { page }) {
 
     return html`
       <q-lightbox>
+        ${lightboxStyles()}
         ${await lightboxData(figures)}
         ${lightboxUI(figures)}
       </q-lightbox>

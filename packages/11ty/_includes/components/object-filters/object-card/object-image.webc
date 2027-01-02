@@ -6,7 +6,10 @@
 /**
  * Get object image `alt` from `thumbnail` property
  */
-const alt = ({ data }) => typeof data.thumbnail === 'object' ? data.thumbnail.alt : '';
+const alt = ({ data }) =>
+  (typeof data.thumbnail === 'object' && data.thumbnail?.alt)
+    ? data.thumbnail.alt
+    : (data.title || '');
 
 /**
  * Returns the served asset location for this image
@@ -26,12 +29,15 @@ const src = ({ data }) => {
   const figure = figures?.find(({ mediaType }) => mediaType === 'image');
 
   switch (true) {
-   case (thumbnail): 
-      return assetSrc(value)
-   case figure !== undefined:
+    case Boolean(thumbnail): {
+      const thumbPath = typeof thumbnail === 'object' ? thumbnail.src : thumbnail;
+      return thumbPath ? assetSrc(thumbPath) : '';
+    }
+    case figure !== undefined: {
       const imagePath = figure.thumbnail ?? figure.src;
-      return assetSrc(imagePath)
-   default: 
+      return imagePath ? assetSrc(imagePath) : '';
+    }
+    default:
       return '';
   }
 };

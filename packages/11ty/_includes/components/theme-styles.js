@@ -106,6 +106,28 @@ export function buildLocalFontFaces (localFonts, { forPrint = false } = {}) {
 }
 
 /**
+ * Compute WCAG 2.1 relative luminance (0 = black, 1 = white) for a 3- or 6-digit hex color.
+ * Returns null for non-hex values (named colors, rgb(), var(), etc.).
+ *
+ * @param  {String|null|undefined} color
+ * @return {Number|null}
+ */
+export function hexRelativeLuminance (color) {
+  if (typeof color !== 'string') return null
+  const match = color.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+  if (!match) return null
+  let hex = match[1]
+  if (hex.length === 3) {
+    hex = hex.split('').map((c) => c + c).join('')
+  }
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/**
  * Build CSS rules from optional `content/_data/theme.yaml`.
  * Returns an empty string when no theme overrides are configured.
  *
@@ -131,12 +153,15 @@ export function buildThemeCss (theme, { forPrint = false, includeFontImport = fa
   const background = sanitizeCssValue(colors.background)
   const secondaryBackground = sanitizeCssValue(colors.secondary_background)
   const text = sanitizeCssValue(colors.text)
+  const muted = sanitizeCssValue(colors.muted)
+  const border = sanitizeCssValue(colors.border)
   const navbar = sanitizeCssValue(colors.navbar)
   const navbarText = sanitizeCssValue(colors.navbar_text)
   const menu = sanitizeCssValue(colors.menu)
   const menuText = sanitizeCssValue(colors.menu_text)
   const coverStart = sanitizeCssValue(colors.cover_start)
   const coverEnd = sanitizeCssValue(colors.cover_end)
+  const coverText = sanitizeCssValue(colors.cover_text)
 
   const bodyFont = sanitizeCssValue(typography.body_font)
   const headingFont = sanitizeCssValue(typography.heading_font)
@@ -149,13 +174,17 @@ export function buildThemeCss (theme, { forPrint = false, includeFontImport = fa
   if (accent) {
     rootVars.push(`--quire-accent-color: ${accent};`)
     rules.push(
-      `.quire .quire-page__content a, .quire .quire-page__content .content a, .quire a.quire-link { color: ${accent}; }`,
+      `@media screen { .quire .quire-page__content a, .quire .quire-page__content .content a, .quire a.quire-link { color: ${accent}; } }`,
       `.quire .quire-progress-bar div { background-color: ${accent}; }`
     )
   }
 
   if (background) {
     rootVars.push(`--quire-background-color: ${background};`)
+    const bgLuminance = hexRelativeLuminance(background)
+    if (bgLuminance !== null && bgLuminance < 0.2) {
+      rootVars.push('color-scheme: dark;')
+    }
     rules.push(
       `@media screen { .quire .quire-page__content, .quire .quire-page__content .container, .quire .quire-page__content .container .content { background-color: ${background}; } }`
     )
@@ -171,8 +200,20 @@ export function buildThemeCss (theme, { forPrint = false, includeFontImport = fa
   if (text) {
     rootVars.push(`--quire-text-color: ${text};`)
     rules.push(
-      `@media screen { body, .quire main, .quire .quire-page__content, .quire .quire-page h1, .quire .quire-page h2, .quire .quire-page h3, .quire .quire-page h4, .quire .quire-page h5, .quire .quire-page h6 { color: ${text}; } }`
+      `@media screen { body, .quire main, .quire .quire-page__content, .quire .quire-page:not(.quire-cover) h1, .quire .quire-page:not(.quire-cover) h2, .quire .quire-page:not(.quire-cover) h3, .quire .quire-page:not(.quire-cover) h4, .quire .quire-page:not(.quire-cover) h5, .quire .quire-page:not(.quire-cover) h6, .quire .quire-cover .quire-page__content h1, .quire .quire-cover .quire-page__content h2, .quire .quire-cover .quire-page__content h3, .quire .quire-cover .quire-page__content h4, .quire .quire-cover .quire-page__content h5, .quire .quire-cover .quire-page__content h6 { color: ${text}; } }`
     )
+  }
+
+  if (border) {
+    rootVars.push(`--quire-border-color: ${border};`)
+  } else if (text && background) {
+    rootVars.push(`--quire-border-color: color-mix(in srgb, ${text} 18%, ${background});`)
+  }
+
+  if (muted) {
+    rootVars.push(`--quire-muted-color: ${muted};`)
+  } else if (text && background) {
+    rootVars.push(`--quire-muted-color: color-mix(in srgb, ${text} 68%, ${background});`)
   }
 
   if (navbar) {
@@ -206,6 +247,13 @@ export function buildThemeCss (theme, { forPrint = false, includeFontImport = fa
     rootVars.push(`--quire-cover-end: ${end};`)
     rules.push(
       `.quire .quire-cover__hero { background-color: ${start}; background-image: linear-gradient(90deg, ${start}, ${end}); }`
+    )
+  }
+
+  if (coverText) {
+    rootVars.push(`--quire-cover-text-color: ${coverText};`)
+    rules.push(
+      `@media screen { .quire .quire-cover__hero, .quire .quire-cover__hero .title, .quire .quire-cover__hero .subtitle, .quire .quire-cover__hero .reading-line, .quire .quire-cover__hero .contributor { color: ${coverText}; } }`
     )
   }
 
@@ -250,8 +298,15 @@ export function buildThemeCss (theme, { forPrint = false, includeFontImport = fa
   const printInner = sanitizeCssValue(print.inner_margin)
   const printOuter = sanitizeCssValue(print.outer_margin)
   const printBaseFontSize = sanitizeCssValue(print.base_font_size)
-  const printTextColor = sanitizeCssValue(print.text_color) || text
-  const printAccentColor = sanitizeCssValue(print.accent_color) || accent
+
+  // Guard against dark-mode light text/accent printing invisibly on white paper
+  const explicitPrintText = sanitizeCssValue(print.text_color)
+  const textLum = hexRelativeLuminance(text)
+  const printTextColor = explicitPrintText || (text && textLum !== null && textLum > 0.4 ? '#111111' : text)
+
+  const explicitPrintAccent = sanitizeCssValue(print.accent_color)
+  const accentLum = hexRelativeLuminance(accent)
+  const printAccentColor = explicitPrintAccent || (accent && accentLum !== null && accentLum > 0.35 ? '#222222' : accent)
 
   const pageDecls = []
   if (printWidth && printHeight) {
@@ -308,7 +363,7 @@ export function buildThemeCss (theme, { forPrint = false, includeFontImport = fa
     printBlocks.push(`h1, h2, h3, h4, h5, h6, .quire-page__header .title, .quire-cover__hero .title { font-family: ${headingFont}; }`)
   }
   if (printTextColor) {
-    printBlocks.push(`body, .quire-page, .quire-page h1, .quire-page h2, .quire-page h3, .quire-page h4, .quire-page h5, .quire-page h6 { color: ${printTextColor}; }`)
+    printBlocks.push(`body, .quire-page, .quire-page:not(.quire-cover) h1, .quire-page:not(.quire-cover) h2, .quire-page:not(.quire-cover) h3, .quire-page:not(.quire-cover) h4, .quire-page:not(.quire-cover) h5, .quire-page:not(.quire-cover) h6 { color: ${printTextColor}; }`)
   }
   if (printAccentColor) {
     printBlocks.push(`a, .quire-page__content a, .quire-page__header .label { color: ${printAccentColor}; }`)
@@ -316,7 +371,11 @@ export function buildThemeCss (theme, { forPrint = false, includeFontImport = fa
   if (coverStart || coverEnd) {
     const start = coverStart || coverEnd
     const end = coverEnd || coverStart
-    printBlocks.push(`.quire-cover__hero { background-color: ${start}; background-image: linear-gradient(90deg, ${start}, ${end}); }`)
+    const printCoverText = coverText || '#ffffff'
+    printBlocks.push(
+      `.quire-cover__hero { background-color: ${start}; background-image: linear-gradient(90deg, ${start}, ${end}); color: ${printCoverText}; }`,
+      `.quire-cover__hero .title, .quire-cover__hero .subtitle, .quire-cover__hero .contributor { color: ${printCoverText}; }`
+    )
   }
 
   if (printBlocks.length) {

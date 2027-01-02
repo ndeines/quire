@@ -19,7 +19,7 @@ export default function (eleventyConfig) {
       : ''
 
     return html`
-      <svg data-outputs-exclude="epub,pdf">
+      <svg class="quire-icon" width="1em" height="1em" aria-hidden="true" data-outputs-exclude="epub,pdf">
         <switch>
           <use xlink:href="#${type}-icon"></use>
         </switch>

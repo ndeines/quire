@@ -54,15 +54,17 @@ export default function (eleventyConfig) {
         ? html`
             <div class="canvaspanel-ui__zoom">
               <button
+                type="button"
                 class="canvaspanel-ui__zoom-button canvaspanel-ui__zoom-button--in"
                 data-lightbox-zoomin
                 aria-label="Zoom in"
-              />
+              ></button>
               <button
+                type="button"
                 class="canvaspanel-ui__zoom-button canvaspanel-ui__zoom-button--out"
                 data-lightbox-zoomout
                 aria-label="Zoom out"
-              />
+              ></button>
             </div>
           `
         : ''

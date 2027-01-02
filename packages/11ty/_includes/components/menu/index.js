@@ -14,6 +14,7 @@ export default function (eleventyConfig) {
   const citation = eleventyConfig.getFilter('citation')
   const copyright = eleventyConfig.getFilter('copyright')
   const eleventyNavigation = eleventyConfig.getFilter('eleventyNavigation')
+  const icon = eleventyConfig.getFilter('icon')
   const linkList = eleventyConfig.getFilter('linkList')
   const menuHeader = eleventyConfig.getFilter('menuHeader')
   const menuList = eleventyConfig.getFilter('menuList')
@@ -34,6 +35,17 @@ export default function (eleventyConfig) {
         role="banner"
         id="site-menu__inner"
       >
+        <div class="quire-menu__close-wrap" data-outputs-exclude="epub,pdf">
+          <style>:where(.quire-menu__close-wrap){display:flex;justify-content:flex-end;margin-bottom:.25rem}:where(.quire-menu__close){background:transparent;border:0;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:.35rem;border-radius:4px}:where(.quire-menu__close svg){width:1.15rem;height:1.15rem;fill:currentColor}</style>
+          <button
+            type="button"
+            class="quire-menu__close"
+            onclick="toggleMenu()"
+            aria-label="Close table of contents"
+          >
+            ${icon({ type: 'close', description: 'Close menu' })}
+          </button>
+        </div>
         ${menuHeader({ currentURL: pageData.url })}
         <nav id="nav" class="quire-menu__list menu-list" role="navigation" aria-label="full">
           <h3 class="visually-hidden">Table of Contents</h3>
