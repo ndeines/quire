@@ -53,7 +53,7 @@ export default function (eleventyConfig) {
    * @param  {Object} params The Whole Dang Data Object, from base.11ty.js
    */
   return function (page) {
-    const { abstract, canonicalURL, cover, layout, title } = page
+    const { abstract, canonicalURL, cover, layout, needsCanvasPanel, title } = page
     const pageTitle = removeHTML(
       title ? `${title} | ${publication.title}` : publication.title
     )
@@ -80,6 +80,10 @@ export default function (eleventyConfig) {
       ? `<link rel="version-history" href="${repositoryUrl}">`
       : ''
 
+    const canvasPanelTag = needsCanvasPanel === false
+      ? ''
+      : `<script src="/_assets/javascript/application/${canvasPanelScript}" type="module"></script>`
+
     return `
       <head>
         <meta charset="utf-8" />
@@ -97,7 +101,7 @@ export default function (eleventyConfig) {
         <link rel="canonical" href="${canonicalURL}">
         ${versionHistoryLink}
 
-        <script src="/_assets/javascript/application/${canvasPanelScript}" type="module"></script>
+        ${canvasPanelTag}
 
         ${publisherLinks}
 

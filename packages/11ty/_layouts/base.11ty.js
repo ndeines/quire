@@ -16,10 +16,17 @@ export default async function (data) {
   const shouldIndex = data.search !== false
   const search = shouldIndex ? 'data-pagefind-body' : ''
 
+  const modalHtml = (await this.modal(figures)) || ''
+  const canvasPanelTagRe = /(?:<|\\u003c)(?:canvas-panel|image-service|sequence-panel)\b/i
+  const needsCanvasPanel =
+    data.canvas_panel === true ||
+    canvasPanelTagRe.test(content || '') ||
+    canvasPanelTagRe.test(modalHtml)
+
   return html`
     <!doctype html>
     <html lang="${publication.language}">
-      ${this.head(data)}
+      ${this.head({ ...data, needsCanvasPanel })}
       <body>
         ${this.icons(data)}
         ${this.iconscc(data)}
@@ -41,7 +48,7 @@ export default async function (data) {
           </div>
           ${this.search(data)}
         </div>
-        ${await this.modal(figures)}
+        ${modalHtml}
         ${this.scripts()}
       </body>
     </html>

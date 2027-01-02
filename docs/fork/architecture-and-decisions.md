@@ -115,12 +115,22 @@ Following Phase 5, we ran two targeted analyses across the full repository (`pac
   3. **Tokenized Catalogue WebC (`object-filters.webc`, `objects-catalog.webc`, `object-card.webc`, `object-image.webc`)**: Tokenize filter bar, selects, primary buttons, and collapsible toggles with `--quire-*` CSS custom properties (preserving exact legacy fallbacks), remove stray `</option>;`, fix malformed `@media print` syntax, fix latent `ReferenceError: value` in `object-image.webc`, and switch `.object-card` to equal-height flex layout.
 - **Consequences**: Every `--modern-css` and dark-mode Quire publication automatically reaches visual, accessibility, and Print/EPUB parity with Legacy Bulma/Sass without breaking backward compatibility for existing Sass-based books.
 
+### ADR-013: Per-Page Conditional `canvas-panel` Loading, Atlas Containment & Wave 2 Polish (Phase 10 / Option 1)
+- **Context**: An architectural audit of `@digirati/canvas-panel-web-components` (`v1.0.72`) and `@atlas-viewer/atlas` (`v2.0.17`)—paired with the Dual-Team Wave 2 Rescore (`4.65 → 8.05 / 10` on `--modern-css`)—confirmed that `canvas-panel` accounts for **`587 KB` (`~94%`)** of Quire's `~624 KB` client JS bundle and was loaded unconditionally in `<head>` on every page of every book (even pure-text monographs with zero IIIF images). In addition, Atlas mounted at `z-index: var(--atlas-z-index, 10)` above Quire's `+`/`−` zoom buttons (`z-index: 5`), mobile `<canvas-panel>` created ~110px black letterbox bars, `canvas-panel.js` had an immediate-invocation `setTimeout(regionTransition(), 500)` bug plus missing null guards, and Wave 2 designers flagged 4 narrow visual polish items (dark-mode amber CTA `2.16:1` contrast, cropped portrait thumbnails in `object-card.webc`, TOC em-dash spacing, and unlayered `:where()` in `menu/index.js`).
+- **Decision**:
+  1. **Option 1 Containment (`base.11ty.js`, `head.js`, `canvas-panel.js`, `modern-theme.js`)**: Detect `<canvas-panel>`, `<image-service>`, or `<sequence-panel>` across rendered page content and `<q-modal>` markup (plus explicit `canvas_panel: true` frontmatter opt-in) and omit the `canvas-panel-web-components.js` `<script>` tag on all non-IIIF pages; set `--atlas-z-index: 0` on `q-lightbox` and `z-index: 20` on `.canvaspanel-ui__zoom`; switch `<=640px` mobile `<canvas-panel>` to `aspect-ratio: 4 / 3; height: auto;`; fix `setTimeout(regionTransition, 500)` and add null/function guards across `canvas-panel.js`.
+  2. **Living Epic (`docs/fork/canvas-panel-epic.md`)**: Track ongoing `canvas-panel` / Atlas stabilization, adapter-boundary design, and future OpenSeadragon spike evaluation across 4 structured tracks without disrupting existing IIIF 3.0 books today.
+  3. **Wave 2 Visual Polish (`theme-styles.js`, `object-filters.webc`, `object-card.webc`, `menu/index.js`, `menu/item.js`, `navigation.js`, `modern-theme.js`)**: Emit `--quire-accent-contrast-color` from WCAG accent luminance (`#111111` when `L > 0.35`, lifting dark-mode amber CTAs from `2.16:1 → 9.1:1` AAA) and reset dark-mode print `--quire-muted-color`/`--quire-border-color`; switch `.object-card__image img` to `object-fit: contain` on a subtle mat so portrait artworks are never cropped; declare `@layer quire-fallback, quire-base;` + layer `menu/index.js` fallback; emit `aria-current="page"` in `menu/item.js`; fix TOC `.section-item > a` & `flex-start` arrow alignment; wrap navbar prev/next labels in an ellipsis span and remove positive `tabindex`; add drawer backdrop shadow; and remove hardcoded `color: #1a1a1a` from `MODERN_EPUB_CSS` for e-reader Night mode.
+- **Consequences**: Non-IIIF Quire pages shed `~94%` of client JavaScript with zero breaking changes to IIIF 3.0 `choice`/annotation publications, zoom controls sit cleanly above Atlas, and all Wave 2 P1 visual catches are closed while longer-term viewer evolution is managed transparently in `docs/fork/canvas-panel-epic.md`.
+
 ---
 
 ## Part 3: Next Strategic Horizon
 
-With Phases 1–9A complete and the procedural showcase (`ndeines/quire-showcase01`) live on GitHub Pages:
-- **Phase 9B Showcase Refresh**: Update `ndeines/quire-showcase01` recipes (`object_card` thumbnails/titles, purely visual procedural covers, citation spacing, gallery filter deduplication) and redeploy against the Phase 9A engine to verify desktop, mobile, dark-mode, and Print PDF parity.
+With Phases 1–10 (Option 1 Containment & Visual Parity) complete:
+- **Canvas Panel & IIIF Viewer Epic (`docs/fork/canvas-panel-epic.md`)**: Execute Track 2 stabilization tasks (relative IIIF manifest resolution, graceful static fallback UI, WebGL memory stress testing) and prepare Track 3/4 viewer adapter evaluation.
+- **Specialized SME Audits (When Ready)**: Engage Accessibility (WCAG 2.2 AA / EPUB Accessibility 1.1 / PDF/UA) and Print Prepress / EPUB Production SMEs once ready for institutional compliance hardening.
+
 
 
 

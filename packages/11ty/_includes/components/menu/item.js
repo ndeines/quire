@@ -21,8 +21,9 @@ export default function (eleventyConfig) {
      * @type {Boolean}
      */
     const isPage = !!layout
+    const isCurrent = currentURL === url
     return isPage
-      ? `<a href="${url}" class="${currentURL === url ? 'active' : ''}">${titleText}</a>`
+      ? `<a href="${url}" class="${isCurrent ? 'active' : ''}"${isCurrent ? ' aria-current="page"' : ''}>${titleText}</a>`
       : titleText
   }
 }

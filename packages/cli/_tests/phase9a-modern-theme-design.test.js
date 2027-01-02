@@ -34,6 +34,12 @@ test('Phase 9A: MODERN_CSS fixes skip-link, cover hero layering, SVG sizing, gho
   t.true(MODERN_CSS.includes('.q-lightbox-ui__fullscreen-button'))
   t.true(MODERN_CSS.includes('.canvaspanel-ui__zoom-button--in::before'))
   t.true(MODERN_CSS.includes('q-lightbox .q-lightbox-slides__element canvas-panel,'))
+  t.true(MODERN_CSS.includes('--atlas-z-index: 0;'))
+  t.true(MODERN_CSS.includes('z-index: 20;'))
+  t.true(MODERN_CSS.includes('aspect-ratio: 4 / 3;'))
+  t.true(MODERN_CSS.includes('@layer quire-fallback, quire-base;'))
+  t.true(MODERN_CSS.includes('.quire-contents-list.list .section-item > a,'))
+  t.true(MODERN_CSS.includes('.quire-navbar-page-controls__label {'))
 
   // C7: Menu close button, active page indicator, and real search input selector
   t.true(MODERN_CSS.includes('.quire-menu__close {'))
@@ -52,6 +58,7 @@ test('Phase 9A: MODERN_EPUB_CSS and MODERN_LIGHTBOX_CSS include scholarly and sh
   t.true(MODERN_EPUB_CSS.includes('.label {'))
   t.true(MODERN_EPUB_CSS.includes('th, td {'))
   t.true(MODERN_EPUB_CSS.includes('.footnotes {'))
+  t.false(MODERN_EPUB_CSS.includes('color: #1a1a1a;'))
   t.true(MODERN_LIGHTBOX_CSS.includes('::slotted(.q-lightbox-slides__slide[data-lightbox-current])'))
 })
 
