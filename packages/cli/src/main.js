@@ -25,6 +25,62 @@ program
   })
 
 /**
+ * Register a Commander option from a Quire command definition tuple or object.
+ * Supports Commander `choices` and `default` configuration without mutating
+ * the original command definition array.
+ *
+ * @param  {Command}      subCommand
+ * @param  {Array|Object} entry
+ */
+export function registerOption(subCommand, entry) {
+  if (Array.isArray(entry)) {
+    const tuple = [...entry]
+    // Ensure we can join the first two attributes as the option flags
+    // when only the short or the long flag is defined in the tuple
+    if (typeof tuple[0] === 'string' && tuple[0].startsWith('--')) {
+      tuple.unshift('\u0020'.repeat(4))
+    }
+    if (
+      typeof tuple[0] === 'string' &&
+      tuple[0].startsWith('-') &&
+      (typeof tuple[1] !== 'string' || !tuple[1].startsWith('--'))
+    ) {
+      tuple.splice(1, 0, '')
+    }
+
+    const [ short, long, description, fourth, fifth ] = tuple
+    const flags = /^-\w/.test(short) && /^--\w/.test(long)
+      ? [short, long].join(', ')
+      : [short, long].join('')
+
+    const hasConfigInFourth = fourth && typeof fourth === 'object' && !Array.isArray(fourth)
+    const defaultValue = hasConfigInFourth ? undefined : fourth
+    const configuration = hasConfigInFourth
+      ? fourth
+      : (fifth && typeof fifth === 'object' && !Array.isArray(fifth) ? fifth : {})
+
+    const option = new Option(flags, description)
+    if (Array.isArray(configuration.choices)) {
+      option.choices(configuration.choices)
+    }
+    if (configuration.default !== undefined) {
+      option.default(configuration.default)
+    } else if (defaultValue !== undefined) {
+      option.default(defaultValue)
+    }
+    subCommand.addOption(option)
+    return
+  }
+
+  if (entry && typeof entry === 'object' && typeof entry.flags === 'string') {
+    const option = new Option(entry.flags, entry.description)
+    if (Array.isArray(entry.choices)) option.choices(entry.choices)
+    if (entry.default !== undefined) option.default(entry.default)
+    subCommand.addOption(option)
+  }
+}
+
+/**
  * Register each command as a subcommand of this program
  *
  * @todo refactor command definition to allow for per-command custom help text
@@ -39,7 +95,7 @@ commands.forEach((command) => {
     .addHelpCommand()
     .showHelpAfterError()
 
-  if (alias instanceof String) {
+  if (typeof alias === 'string' && alias.length > 0) {
     subCommand.alias(alias)
   }
 
@@ -54,7 +110,7 @@ commands.forEach((command) => {
     args.forEach(([ name, description, configuration = {} ]) => {
       const argument = new Argument(name, description)
       if (configuration.choices) argument.choices(configuration.choices)
-      if (configuration.default) argument.default(configuration.default)
+      if (configuration.default !== undefined) argument.default(configuration.default)
       subCommand.addArgument(argument)
     })
   }
@@ -64,32 +120,7 @@ commands.forEach((command) => {
    */
   if (Array.isArray(options)) {
     options.forEach((entry) => {
-      if (Array.isArray(entry)) {
-        // ensure we can join the first two attributes as the option name
-        // when only the short or the long flag is defined in the array
-        if (entry[0].startsWith('--')) entry.unshift('\u0020'.repeat(4))
-        if (entry[0].startsWith('-') && !entry[1].startsWith('--')) {
-          entry.splice(1, 0, '')
-        }
-        // assign attribute names to the array of option attributes
-        const [ short, long, description, defaultValue ] = entry
-        // join short and long flags as the option name attribute
-        const name = /^-\w/.test(short) && /^--\w/.test(long)
-          ? [short, long].join(', ')
-          : [short, long].join('')
-        subCommand.option(name, description, defaultValue)
-      } else {
-        /**
-         * @todo allow options to be defined by a configuration object
-         * @see https://github.com/tj/commander.js/#more-configuration
-         */
-        // const option = new Option(name, description)
-        // for (const property of configuration) {
-        //   option[property](configuration[property])
-        // }
-        // subCommand.addOption(option)
-        console.error('@TODO please use an array to define option attributes')
-      }
+      registerOption(subCommand, entry)
     })
   }
 

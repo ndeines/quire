@@ -18,6 +18,7 @@ import './soundcloud-api.min.js'
 import { goToFigureState, setUpUIEventHandlers } from './canvas-panel.js'
 import Accordion from './accordion.js'
 import scrollToHash from './scroll-to-hash.js'
+import '../custom.js'
 
 /**
  * toggleMenu
