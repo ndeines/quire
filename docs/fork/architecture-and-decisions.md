@@ -70,3 +70,20 @@ Following Phase 5, we ran two targeted analyses across the full repository (`pac
   2. Add native plain-CSS (zero-Sass) detection across `packages/11ty` (`pdf/write.js` checks `styles/modern.css`; `epub/index.js` checks `styles/epub.css`; `lightbox/styles.js` checks `components/q-lightbox.css`), falling back seamlessly to `.scss` for legacy books.
   3. Ship an opt-in modern, Bulma-free, zero-Sass CSS-variables starter theme via `quire new --modern-css` (`packages/cli/src/lib/quire/modern-theme.js`), aligned 1:1 with `theme.yaml` `--quire-*` custom properties across Web, EPUB, and Paged.js PDF.
 - **Consequences**: 100% backward compatibility for existing books, while `--modern-css` projects compile with **zero Sass invocation**, **zero deprecation warnings**, and a **97.8% smaller Web CSS bundle** (6.73 kB vs. 308.21 kB Bulma).
+
+### ADR-008: Phase 8A Security Hardening, PDF Keep-Alive & Split-PDF Deduplication
+- **Context**: The Post-Phase-7 Experienced Developer DX Panel empirically reproduced six P0 defects: Studio path-traversal file copy/delete & chunked UTF-8 corruption, a 60-second HTTP/1.1 keep-alive socket stall during Paged.js server shutdown, 98.3% full-book XObject bloat in split chapter PDFs, `quire update` overwriting `--modern-css` `application/index.js` imports (and silently discarding edits inside `.quire-engine/`), an ESM `ReferenceError: __dirname is not defined` crash on relative local starters, and unescaped `<meta content>` attributes in `dublin-core.js`.
+- **Decision**:
+  1. Enforce strict path containment (`resolveSafeImagePath`, `resolveSafeCatalogueEntryPath`), loopback `Host` & port-exact `Origin` guards, sandboxed SVG CSP (`default-src 'none'; sandbox`), raw-byte `Buffer.concat()` UTF-8 JSON body decoding, and per-request `os.tmpdir()` validation in `packages/cli/src/lib/studio/server.js`.
+  2. Set `server.keepAliveTimeout = 0` and call `server.closeAllConnections?.()` in `packages/cli/src/lib/pdf/paged.js`, and rewrite `packages/cli/src/lib/pdf/split.js` from `pdfDoc.copy() + removePage()` to `PDFDocument.create() + copyPages()`.
+  3. Detect modern-CSS projects during `syncEngineAssets()` so `quire update` re-applies `modern.css` imports automatically; detect and back up locally modified/added `.quire-engine/` files before decoupled swaps; replace `__dirname` with `cwd()` in `resolveStarterPath()` and tighten CLI ESLint 10 to `globals.nodeBuiltin`; HTML-escape all attributes in `dublin-core.js`.
+- **Consequences**: Full demo EPUB + 2× Paged.js + 11 split PDFs now finish in **~6.5s** (eliminating the 60s hang), combined split PDFs shrink from **~51.2 MB → 3.96 MB** (79%–99% reduction per chapter), Studio local-host attack surfaces are closed, and `--modern-css` projects survive `quire update` cleanly.
+
+---
+
+## Part 3: Open Phase 8B–8D Backlog (Post-Dual-Panel Roadmap)
+
+Captured here for ongoing continuity as next evaluation milestones:
+- **Phase 8B (`--modern-css`, EPUBCheck & Prepress Polish)**: Stop copying obsolete `.eot`/unused starter fonts & `index.scss` into EPUBs (5 MB → ~100 KB, fixing 13 EPUBCheck errors); fix `modern.css` `:root` cascade vs. `theme.yaml`, print `base_font_size`, catalogue `.quire-contents-list.grid`/`.side-by-side` rules, and leftover `.scss` partials; fix `pdf/transform.js` broken anchors & split-cover date/logo; Studio UI parity (`short`/`sort_as`, `zoom`, `quire server --no-open`, generated `.devcontainer` `yaml.schemas`).
+- **Phase 8C (Developer Extensibility & Contributor DX)**: Add upgrade-safe `.quire-engine/` extension hooks (project-root `quire.config.js`, layered `_layouts/`/`_includes/`, `quire eject`); fix `content/_computed/` landmine & wire `custom.js`; add root `npm run lint` / fast workspace test script, GitHub Actions PR CI, and `Command.js`/`main.js` `{ choices }` cleanup.
+- **Phase 8D (IIIF 3.0 Compliance & Standalone Package CVEs)**: Fix IIIF 3.0 manifest schema bugs (`@id`, nested `behavior`, `transformer.js` crop coords, `.JPG` tiler case sensitivity), re-enable skipped AJV IIIF manifest tests, and evaluate resolving the 4 standalone `.quire-engine/` WebC transitive CVEs.
