@@ -223,13 +223,35 @@ export function applyArchetype(projectPath, options = {}) {
   const dataDir = path.join(contentDir, '_data')
 
   if (template === 'demo') {
-    // Optionally update title/subtitle in demo publication.yaml if flags were provided
-    if (options.title || options.subtitle) {
+    // Optionally update title/subtitle/author in demo publication.yaml if flags were provided
+    if (options.title || options.subtitle || options.author) {
       const pubPath = path.join(dataDir, 'publication.yaml')
       if (fs.existsSync(pubPath)) {
         const doc = yaml.load(fs.readFileSync(pubPath, 'utf8')) || {}
         if (options.title) doc.title = options.title
         if (options.subtitle) doc.subtitle = options.subtitle
+        if (options.author) {
+          const parsed = parseAuthorName(options.author)
+          if (Array.isArray(doc.contributor) && doc.contributor.length > 0) {
+            doc.contributor[0] = {
+              ...doc.contributor[0],
+              first_name: parsed.first_name,
+              last_name: parsed.last_name,
+            }
+            if (doc.contributor[0].full_name) {
+              doc.contributor[0].full_name = options.author.trim()
+            }
+          } else {
+            doc.contributor = [
+              {
+                id: parsed.id,
+                type: 'primary',
+                first_name: parsed.first_name,
+                last_name: parsed.last_name,
+              }
+            ]
+          }
+        }
         fs.writeFileSync(pubPath, yaml.dump(doc, { lineWidth: -1 }))
       }
     }

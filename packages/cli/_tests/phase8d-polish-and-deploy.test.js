@@ -1,3 +1,4 @@
+import { applyArchetype } from '#lib/quire/archetypes.js'
 import { buildGitHubActionsWorkflow, buildNetlifyConfig } from '#lib/quire/deploy-templates.js'
 import { ejectProject } from '#src/commands/eject.js'
 import { MODERN_CSS } from '#lib/quire/modern-theme.js'
@@ -8,6 +9,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'ava'
+import yaml from 'js-yaml'
 
 test('validateContentPages accepts custom project-root _layouts in decoupled .quire-engine/ projects', (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quire-8d-val-'))
@@ -75,8 +77,26 @@ test('deploy templates build with pinned engine, wire QUIRE_PUBLICATION_URL, and
 
   const netlify = buildNetlifyConfig({ decoupled: true })
   t.false(netlify.includes('@thegetty/quire-cli'))
+  t.true(netlify.includes("command = '"))
   t.true(netlify.includes('QUIRE_PUBLICATION_URL='))
   t.true(netlify.includes('.quire-engine/node_modules/@11ty/eleventy/cmd.cjs'))
+})
+
+test('applyArchetype applies standalone --author on demo template', (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quire-8d-demo-author-'))
+  t.teardown(() => fs.removeSync(tmpDir))
+
+  const dataDir = path.join(tmpDir, 'content', '_data')
+  fs.ensureDirSync(dataDir)
+  fs.writeFileSync(
+    path.join(dataDir, 'publication.yaml'),
+    yaml.dump({ title: 'Demo', contributor: [{ id: 'jkeller', first_name: 'Judith', last_name: 'Keller' }] })
+  )
+
+  applyArchetype(tmpDir, { author: 'Ada Lovelace', template: 'demo' })
+  const updated = yaml.load(fs.readFileSync(path.join(dataDir, 'publication.yaml'), 'utf8'))
+  t.is(updated.contributor[0].first_name, 'Ada')
+  t.is(updated.contributor[0].last_name, 'Lovelace')
 })
 
 test('MODERN_CSS uses descendant side-by-side, grid TOC list, and adjacent-sibling print page breaks', (t) => {

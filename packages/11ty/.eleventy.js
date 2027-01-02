@@ -324,6 +324,23 @@ export default async function (eleventyConfig) {
       .map((f) => `${engineRelativePosix}/_includes/components/${f}`)
     const projectWebcPaths = projectWebcFiles.map((f) => `_includes/components/${f}`)
     webcComponents = [...engineWebcFiles, ...projectWebcPaths, 'npm:@11ty/eleventy-img/*.webc']
+  } else if (fs.existsSync(engineWebcDir)) {
+    // In ejected projects, deduplicate by basename (preferring shallower user overrides like
+    // `_includes/components/object-card.webc` over nested engine copies) to prevent WebC collisions.
+    const allWebcFiles = collectFilesRecursive(engineWebcDir)
+      .filter((f) => f.endsWith('.webc'))
+      .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))
+    const seenNames = new Set()
+    const deduped = []
+    for (const rel of allWebcFiles) {
+      const base = path.basename(rel)
+      if (seenNames.has(base)) continue
+      seenNames.add(base)
+      deduped.push(engineRelativePosix === '.'
+        ? `_includes/components/${rel}`
+        : `${engineRelativePosix}/_includes/components/${rel}`)
+    }
+    webcComponents = [...deduped, 'npm:@11ty/eleventy-img/*.webc']
   } else {
     const webcComponentsGlob = engineRelativePosix === '.'
       ? '_includes/components/**/*.webc'

@@ -156,7 +156,7 @@ export function buildNetlifyConfig({ decoupled = true, nodeVersion = '22' } = {}
   return [
     '# Netlify configuration for Quire publication',
     '[build]',
-    `  command = "${buildCommand}"`,
+    `  command = '${buildCommand}'`,
     '  publish = "_site"',
     '',
     '[build.environment]',
