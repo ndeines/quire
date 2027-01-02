@@ -3,7 +3,7 @@
     <label :for="filter.id" @html="filter.fieldLabel"></label>
     <div class="object-filters__select">
       <select :id="filter.id" data-control-filter :data-control-name="filter.fieldName">
-        <option webc:for="option of filter.options" :value="option.value" @text="option.label"></option>;
+        <option webc:for="option of filter.options" :value="option.value" @text="option.label"></option>
       </select>
     </div>
   </div>
@@ -120,18 +120,20 @@ const getFilters = (filterOrder, objects) => {
 <style>
 .object-filters {
   --max-height: 25vh;
-  padding: 0 28.5px;
-  background: #eef2f3;
+  padding: 0.75rem 1.5rem 1.25rem;
+  background: var(--quire-secondary-background-color, #eef2f3);
+  border: 1px solid var(--quire-border-color, transparent);
+  border-radius: 6px;
   display: grid;
-  font-family: Noto Sans,sans-serif;
+  font-family: var(--quire-body-font, Noto Sans, sans-serif);
   font-size: 14px;
-  color: rgb(51, 51, 51);
-  margin-bottom: 3em;
+  color: var(--quire-text-color, rgb(51, 51, 51));
+  margin-bottom: 2.5em;
 }
 
 .object-filters__list {
   padding-top: 1em;
-  padding-bottom: 2em;
+  padding-bottom: 1.5em;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(auto, 1fr));
   grid-row-gap: 1.2em;
@@ -151,6 +153,7 @@ const getFilters = (filterOrder, objects) => {
 
 .object-filters__item label {
   font-weight: 700;
+  color: var(--quire-text-color, rgb(51, 51, 51));
 }
 
 .object-filters__select:after {
@@ -163,52 +166,70 @@ const getFilters = (filterOrder, objects) => {
   pointer-events: none;
   border-left: 0.3em solid transparent;
   border-right: 0.3em solid transparent;
-  border-top: 0.4em solid rgb(51, 51, 51);
+  border-top: 0.4em solid var(--quire-text-color, rgb(51, 51, 51));
 }
 
 .object-filters__select select,
 .object-filters__select select:focus,
 .object-filters__select select:focus-visible {
   -webkit-appearance: none;
+  appearance: none;
   border: none;
-  border-bottom: 1px solid #d0dbde;
+  border-bottom: 1px solid var(--quire-border-color, #d0dbde);
   border-radius: 0;
-  color: rgb(51, 51, 51);
+  color: var(--quire-text-color, rgb(51, 51, 51));
   background: transparent;
-  height: 1.5em;
+  height: 1.75em;
   width: 100%;
   min-width: 10em;
   padding: 0 1.4em 0 0;
-  font-family: Noto Sans,sans-serif;
+  font-family: var(--quire-body-font, Noto Sans, sans-serif);
   font-size: 14px;
+}
+
+.object-filters__select select option {
+  background-color: var(--quire-background-color, #ffffff);
+  color: var(--quire-text-color, rgb(51, 51, 51));
 }
 
 .object-filters__controls {
   display: grid;
-  grid-column-gap: 1em;
-  grid-template-columns: repeat(auto-fit, minmax(max-content, 12em));
+  grid-column-gap: 0.85em;
+  grid-template-columns: repeat(auto-fit, minmax(max-content, 11em));
   align-items: center;
   justify-content: center;
 }
 
 .object-filters__button {
   align-self: center;
-  border-radius: 2px;
-  border: 1px solid rgb(51, 51, 51);
-  background: #eef2f3;
-  color: rgb(51, 51, 51);
-  font-family: Noto Sans,sans-serif;
+  border-radius: 4px;
+  border: 1px solid var(--quire-border-color, rgb(51, 51, 51));
+  background: var(--quire-background-color, #eef2f3);
+  color: var(--quire-text-color, rgb(51, 51, 51));
+  font-family: var(--quire-body-font, Noto Sans, sans-serif);
   font-size: 14px;
-  height: 2em;
-  margin-top: 1em;
-  padding: 0.1em 2em 0.15em;
+  font-weight: 500;
+  min-height: 2.35em;
+  margin-top: 0.75em;
+  padding: 0.35em 1.5em;
   cursor: pointer;
   user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
 }
 
+.object-filters__button:hover {
+  border-color: var(--quire-accent-color, rgb(51, 51, 51));
+}
+
+.object-filters__button--primary,
 .object-filters__button.object-filters__button--active {
-  background: rgb(51, 51, 51);
-  color: white;
+  background: var(--quire-accent-color, rgb(51, 51, 51));
+  border-color: var(--quire-accent-color, rgb(51, 51, 51));
+  color: #ffffff;
+}
+
+.object-filters__button--primary:hover {
+  opacity: 0.9;
 }
 
 @media screen and (min-width: 500px) {
@@ -233,8 +254,8 @@ const getFilters = (filterOrder, objects) => {
 
 @media screen and (min-width: 700px) {
   .object-filters__list {
-    grid-template-columns: repeat(auto-fit, minmax(30em, 1fr));
-    margin-right: 8em;
+    grid-template-columns: repeat(auto-fit, minmax(22em, 1fr));
+    margin-right: 4em;
   }
 }
 

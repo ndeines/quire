@@ -153,8 +153,8 @@ export default function (eleventyConfig) {
               class="quire-navbar-button menu-button"
               id="quire-controls-menu-button"
               onclick="toggleMenu()"
-              aria-expanded="true"
-              aria-controls="quire-menu"
+              aria-expanded="false"
+              aria-controls="site-menu"
               tabindex="2"
             >
               <svg data-outputs-exclude="epub,pdf">

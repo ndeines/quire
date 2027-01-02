@@ -43,8 +43,9 @@ export default (eleventyConfig, collections) => {
       epubCss = sass.compile(stylesPath, sassOptions).css
     }
 
-    const themeLocalFonts = Array.isArray(eleventyConfig.globalData?.theme?.typography?.local_fonts)
-      ? eleventyConfig.globalData.theme.typography.local_fonts
+    const themeTypography = eleventyConfig.globalData?.theme?.typography || {}
+    const themeLocalFonts = Array.isArray(themeTypography.local_fonts)
+      ? themeTypography.local_fonts
       : []
 
     if (themeLocalFonts.length > 0) {
@@ -54,6 +55,20 @@ export default (eleventyConfig, collections) => {
       if (fontFaces.length > 0) {
         epubCss = `${fontFaces.join('\n')}\n\n${epubCss}`
       }
+    }
+
+    const epubThemeOverrides = []
+    const safeEpubFont = (val) => (typeof val === 'string' && val.trim() && !/[<>]/.test(val)) ? val.trim() : null
+    const epubBodyFont = safeEpubFont(themeTypography.body_font)
+    const epubHeadingFont = safeEpubFont(themeTypography.heading_font)
+    if (epubBodyFont) {
+      epubThemeOverrides.push(`body { font-family: ${epubBodyFont}; }`)
+    }
+    if (epubHeadingFont) {
+      epubThemeOverrides.push(`h1, h2, h3, h4, h5, h6 { font-family: ${epubHeadingFont}; }`)
+    }
+    if (epubThemeOverrides.length > 0) {
+      epubCss = `${epubCss}\n\n/* Theme typography overrides */\n${epubThemeOverrides.join('\n')}\n`
     }
 
     if (epubCss) {

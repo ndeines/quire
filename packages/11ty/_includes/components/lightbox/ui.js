@@ -10,7 +10,6 @@ export default function (eleventyConfig) {
           class="q-lightbox-ui__fullscreen-button"
           title="${ariaLabel}"
           aria-label="${ariaLabel}"
-          aria-label="View Fullscreen"
         ></button>
       `
     }
