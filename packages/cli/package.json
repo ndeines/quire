@@ -35,7 +35,7 @@
   },
   "scripts": {
     "docs": "jsdoc2md --configure jsdoc.json --files src/**/*.js > docs/cli.md",
-    "lint": "eslint src --ext .js",
+    "lint": "eslint src",
     "lint:fix": "npm run lint -- --fix",
     "test": "ava ./_tests/**"
   },
@@ -53,15 +53,16 @@
     "commander": "^12.1.0",
     "conf": "^13.1.0",
     "del": "^8.0.1",
-    "epubjs-cli": "^0.2.4",
     "execa": "^9.6.1",
+    "fflate": "^0.8.4",
     "fs-extra": "^11.1.0",
     "inquirer": "^9.3.8",
     "js-yaml": "^4.3.3",
     "open": "^8.4.0",
     "ora": "^6.1.2",
-    "pagedjs-cli": "^0.4.3",
+    "pagedjs": "0.4.3",
     "pdf-lib": "^1.17.1",
+    "puppeteer-core": "^26.3.0",
     "read-package-up": "^11.0.0",
     "semver": "^7.3.8",
     "simple-git": "^4.3.0",
@@ -69,7 +70,9 @@
     "which": "^2.0.2"
   },
   "devDependencies": {
-    "eslint": "^8.57.1",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.0.0",
+    "globals": "^15.15.0",
     "jsdoc-to-markdown": "^9.1.1"
   },
   "engines": {

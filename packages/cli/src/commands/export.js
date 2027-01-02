@@ -1,15 +1,15 @@
 import { cli, paths, projectRoot } from '#lib/11ty/index.js'
+import { clean } from '#helpers/clean.js'
+import { loadProjectConfig } from '#lib/quire/project-info.js'
+import { validateProject } from '#src/validators/project.js'
 import Command from '#src/Command.js'
 import boxen from 'boxen'
 import chalk from 'chalk'
-import { clean } from '#helpers/clean.js'
 import fs from 'fs-extra'
 import libEpub from '#lib/epub/index.js'
 import libPdf from '#lib/pdf/index.js'
 import path from 'node:path'
 import testcwd from '#helpers/test-cwd.js'
-import { validateProject } from '#src/validators/project.js'
-import yaml from 'js-yaml'
 
 const VALID_FORMATS = ['web', 'epub', 'pdf']
 
@@ -136,13 +136,10 @@ export default class ExportCommand extends Command {
       console.info(chalk.bold('\nStep 4: Generating PDF...'))
       const publicationInput = path.join(projectRoot, paths.output, 'pdf.html')
       const coversInput = path.join(projectRoot, paths.output, 'pdf-covers.html')
-      const configPath = path.join(projectRoot, 'content', '_data', 'config.yaml')
 
       try {
-        const quireConfig = fs.existsSync(configPath)
-          ? (yaml.load(fs.readFileSync(configPath, 'utf8')) || {})
-          : {}
-        const pdfConf = quireConfig?.pdf && typeof quireConfig.pdf === 'object' ? quireConfig.pdf : {}
+        const quireConfig = loadProjectConfig(projectRoot, { validate: !options.skipValidate }) || {}
+        const pdfConf = quireConfig.pdf || {}
         const pdfOutput = path.join(
           projectRoot,
           paths.output,
@@ -152,7 +149,7 @@ export default class ExportCommand extends Command {
 
         const pdfGenerator = await libPdf(options.pdfLib || 'pagedjs', {
           debug: options.debug,
-          pdfConfig: quireConfig?.pdf && typeof quireConfig.pdf === 'object' ? quireConfig.pdf : undefined
+          pdfConfig: quireConfig.pdf
         })
         await pdfGenerator(publicationInput, coversInput, pdfOutput)
         if (!fs.existsSync(pdfOutput)) {

@@ -1,28 +1,17 @@
-import { ManifestToEpub } from 'epubjs-cli'
-import fs from 'fs-extra'
-import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { packageEpubFromManifest } from './packager.js'
 
 /**
- * A façade module for the EPUB.js library
- * @see https://github.com/futurepress/epubjs-cli
+ * Native EPUB 3.0 generator reading Quire's `_epub/manifest.json` build output
+ * and packaging a standards-compliant `.epub` archive (replaces legacy `epubjs-cli`).
+ *
+ * @param  {String} input   Path to built `_epub` directory
+ * @param  {String} output  Destination `.epub` file path
+ * @param  {Object} [options]
  */
 export default async (input, output, options = {}) => {
-  const manifestPath = path.join(input, 'manifest.json')
-  if (!fs.existsSync(manifestPath)) {
-    throw new Error(`EPUB manifest not found at ${manifestPath}. Run "quire build" first.`)
-  }
-
   if (options.debug) {
-    console.info(`[CLI:lib/epub/epubjs] Generating ePub from ${input}`)
+    console.info(`[CLI:lib/epub] Generating EPUB 3.0 from ${input}`)
   }
 
-  const url = pathToFileURL(manifestPath).toString()
-  const epub = await new ManifestToEpub(url)
-  const file = await epub.save()
-
-  if (file && output) {
-    fs.ensureDirSync(path.dirname(output))
-    await fs.promises.writeFile(output, file)
-  }
+  await packageEpubFromManifest(input, output, options)
 }

@@ -45,7 +45,8 @@ export default async (input, output, options = {}) => {
     if (error.code === 'ENOENT') {
       throw new Error(
         'Pandoc is not installed or not on your PATH.\n' +
-        '  Use the built-in EPUB generator instead ("quire epub"), or install Pandoc from https://pandoc.org/installing.html.'
+        '  Use the built-in EPUB generator instead ("quire epub"), or install Pandoc from https://pandoc.org/installing.html.',
+        { cause: error }
       )
     }
     throw error

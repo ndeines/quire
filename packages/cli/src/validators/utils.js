@@ -89,12 +89,9 @@ function checkImageExists(label, src, rootDir = projectRoot) {
   if (EXTERNAL_URL_PATTERN.test(src)) return null
 
   const normalizedSrc = src.replace(/^\/+/, '')
-  let assetPath = ''
-  if (normalizedSrc.endsWith('.html')) {
-    assetPath = path.join(rootDir, 'content', '_assets', normalizedSrc)
-  } else {
-    assetPath = path.join(rootDir, 'content', '_assets', 'images', normalizedSrc)
-  }
+  const assetPath = normalizedSrc.endsWith('.html')
+    ? path.join(rootDir, 'content', '_assets', normalizedSrc)
+    : path.join(rootDir, 'content', '_assets', 'images', normalizedSrc)
 
   if (fs.existsSync(assetPath)) return null
 

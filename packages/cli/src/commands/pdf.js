@@ -1,52 +1,13 @@
-import { cli, eleventyRoot, paths, projectRoot } from '#lib/11ty/index.js'
+import { cli, paths, projectRoot } from '#lib/11ty/index.js'
+import { clean } from '#helpers/clean.js'
+import { loadProjectConfig } from '#lib/quire/project-info.js'
 import Command from '#src/Command.js'
 import chalk from 'chalk'
-import { clean } from '#helpers/clean.js'
 import fs from 'fs-extra'
 import libPdf from '#lib/pdf/index.js'
 import open from 'open'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import testcwd from '#helpers/test-cwd.js'
-import yaml from 'js-yaml'
-
-/**
- * @function loadConfig(path) - loads and validates quire config, returns an empty object if not found
- *
- * @param {path} string - file path to config file
- *
- * @return {Object|undefined} User configuration object or undefined
- *
- * @todo consider hardcoding a version check against .quire / project's package.json ver
- */
-async function loadConfig(configPath) {
-  if (!fs.existsSync(configPath)) {
-    return undefined
-  }
-
-  let config
-  try {
-    const data = fs.readFileSync(configPath, 'utf8')
-    config = yaml.load(data) || {}
-  } catch (error) {
-    throw new Error(`Could not parse ${configPath}: ${error.message}`)
-  }
-
-  // NB: Schemas and validators are specific to the 11ty version of the project being built
-  const schemaPath = path.join(eleventyRoot, '_plugins', 'schemas', 'config.json')
-  const validatorPath = path.join(eleventyRoot, '_plugins', 'globalData', 'validator.js')
-
-  if (fs.existsSync(schemaPath) && fs.existsSync(validatorPath)) {
-    const { validateUserConfig } = await import(pathToFileURL(validatorPath))
-
-    const schemaJSON = fs.readFileSync(schemaPath)
-    const schema = JSON.parse(schemaJSON)
-
-    config = validateUserConfig('config', config, { config: schema })
-  }
-
-  return config
-}
 
 /**
  * Quire CLI `pdf` Command
@@ -89,7 +50,7 @@ export default class PDFCommand extends Command {
 
     let quireConfig
     try {
-      quireConfig = await loadConfig(path.join(projectRoot, 'content', '_data', 'config.yaml'))
+      quireConfig = loadProjectConfig(projectRoot)
     } catch (error) {
       console.error(chalk.red(`[quire pdf]: ${error.message || error}`))
       process.exitCode = 1

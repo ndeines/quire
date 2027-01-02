@@ -184,7 +184,7 @@ async function resolveTargetVersion(options) {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
       return pkg.version || 'local'
     } catch (error) {
-      throw new Error(`Could not parse package.json at ${pkgPath}: ${error.message}`)
+      throw new Error(`Could not parse package.json at ${pkgPath}: ${error.message}`, { cause: error })
     }
   }
 

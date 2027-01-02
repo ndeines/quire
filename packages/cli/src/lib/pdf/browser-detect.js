@@ -52,6 +52,45 @@ export function getSystemBrowserCandidates(platform = process.platform, env = pr
 }
 
 /**
+ * Locate an executable binary inside Puppeteer's managed Chrome cache directory.
+ *
+ * @param  {Object} [options]
+ * @return {String|null}
+ */
+export function findPuppeteerCachedChromeExecutable({
+  env = process.env,
+  exists = fs.existsSync,
+  platform = process.platform,
+  readdir = fs.readdirSync
+} = {}) {
+  const cacheDir = env.PUPPETEER_CACHE_DIR || path.join(os.homedir(), '.cache', 'puppeteer')
+  const chromeDir = path.join(cacheDir, 'chrome')
+  if (!exists(chromeDir)) return null
+  let entries
+  try {
+    entries = readdir(chromeDir)
+  } catch {
+    return null
+  }
+  const sorted = [...entries].sort().reverse()
+  for (const versionDir of sorted) {
+    const base = path.join(chromeDir, versionDir)
+    const candidates = platform === 'darwin'
+      ? [
+        path.join(base, 'chrome-mac-arm64', 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing'),
+        path.join(base, 'chrome-mac-x64', 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing')
+      ]
+      : platform === 'win32'
+        ? [path.join(base, 'chrome-win64', 'chrome.exe'), path.join(base, 'chrome-win32', 'chrome.exe')]
+        : [path.join(base, 'chrome-linux64', 'chrome'), path.join(base, 'chrome-linux', 'chrome')]
+    for (const candidate of candidates) {
+      if (exists(candidate)) return candidate
+    }
+  }
+  return null
+}
+
+/**
  * Check whether Puppeteer's own managed Chrome cache has a browser installed.
  *
  * @param  {Object} [options]
@@ -95,10 +134,13 @@ export function detectPdfBrowser(options = {}) {
   }
 
   if (hasPuppeteerChromeCache({ env, exists, readdir })) {
-    return {
-      label: 'Paged.js (Puppeteer Chrome cached)',
-      path: null,
-      source: 'puppeteer-cache'
+    const cachedBin = findPuppeteerCachedChromeExecutable({ env, exists, platform, readdir })
+    if (cachedBin) {
+      return {
+        label: 'Paged.js (Puppeteer Chrome cached)',
+        path: cachedBin,
+        source: 'puppeteer-cache'
+      }
     }
   }
 

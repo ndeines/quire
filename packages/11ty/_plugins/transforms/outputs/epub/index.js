@@ -49,10 +49,12 @@ export default (eleventyConfig, collections) => {
     /**
      * Copy styles
      */
-    const sassOptions = getSassOptions()
-
+    const plainCssPath = path.resolve(eleventyConfig.directoryAssignments.input, assetsDir, 'styles', 'epub.css')
     const stylesPath = path.resolve(eleventyConfig.directoryAssignments.input, assetsDir, 'styles', 'epub.scss')
-    if (fs.existsSync(stylesPath)) {
+    if (fs.existsSync(plainCssPath)) {
+      write(path.join(assetsDir, 'epub.css'), fs.readFileSync(plainCssPath, 'utf8'))
+    } else if (fs.existsSync(stylesPath)) {
+      const sassOptions = getSassOptions()
       const styles = sass.compile(stylesPath, sassOptions)
       write(path.join(assetsDir, 'epub.css'), styles.css)
     }
