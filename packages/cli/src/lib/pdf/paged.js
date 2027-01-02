@@ -1,133 +1,170 @@
+import { createRequire } from 'node:module'
+import { createStaticServer } from '#lib/http/static.js'
 import { detectPdfBrowser } from './browser-detect.js'
 import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import path from 'node:path'
+import puppeteer from 'puppeteer-core'
 import { splitPdf } from './split.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+const require = createRequire(import.meta.url)
+
+const PAGED_PLUGIN_PATH = path.join(__dirname, 'pagedPlugin.js')
 
 /**
- * A façade module for interacting with Paged.js and pagedjs-cli  
- * @see https://gitlab.coko.foundation/pagedjs/
+ * Resolve the installed `pagedjs` browser polyfill bundle path.
+ *
+ * @return {String}
  */
-export default async (publicationInput, coversInput, output, options = {}) => {
-  /**
-   * Auto-detect system Chrome/Edge/Chromium BEFORE importing pagedjs-cli/puppeteer,
-   * because Puppeteer caches PUPPETEER_EXECUTABLE_PATH at module load time.
-   */
-  const detectedBrowser = detectPdfBrowser()
-  if (detectedBrowser?.source === 'system' && detectedBrowser.path && !process.env.PUPPETEER_EXECUTABLE_PATH) {
-    process.env.PUPPETEER_EXECUTABLE_PATH = detectedBrowser.path
-    console.info(`[CLI:lib/pdf/pagedjs] using ${detectedBrowser.label} (${detectedBrowser.path})`)
+export function resolvePagedPolyfillPath() {
+  const entry = require.resolve('pagedjs')
+  const candidate = path.resolve(path.dirname(entry), '..', 'dist', 'paged.polyfill.js')
+  if (fs.existsSync(candidate)) {
+    return candidate
   }
+  throw new Error(`Could not locate paged.polyfill.js relative to ${entry}`)
+}
 
-  const { default: Printer } = await import('pagedjs-cli')
+/**
+ * Render an HTML file through Paged.js inside a headless Chrome/Chromium page
+ * served via an ephemeral loopback HTTP server (avoiding `file://` CORS issues),
+ * returning both the PDF `Buffer` and the extracted `window.pageMap`.
+ *
+ * @param  {import('puppeteer-core').Browser} browser
+ * @param  {String} inputHtmlPath
+ * @param  {Object} [options]
+ * @return {Promise<{ pdfBuffer: Buffer, pageMap: Object, pageCount: Number }>}
+ */
+async function renderDocumentWithPagedJs(browser, inputHtmlPath, options = {}) {
+  const { debug = false, timeout = 120000 } = options
+  const resolvedInput = path.resolve(inputHtmlPath)
+  const rootDir = path.dirname(resolvedInput)
+  const fileName = path.basename(resolvedInput)
+  const polyfillPath = resolvePagedPolyfillPath()
 
-  /**
-   * Configure the Paged.js Printer options
-   * @see https://gitlab.coko.foundation/pagedjs/pagedjs-cli/-/blob/main/src/cli.js
-   */
-
-  let additionalScripts = []
-  
-  const { pdfConfig } = options
-
-  additionalScripts.push( path.join(__dirname, 'pagedPlugin.js') )
-
-  const printerOptions = {
-    allowLocal: true,
-    debug: options.debug || false,
-    enableWarnings: options.debug || false,
-    closeAfter: false,
-    additionalScripts,
-  }
-
-  if (options.debug) {
-    const optionsOutput = JSON.stringify(printerOptions, null, 2)
-    console.debug(`[CLI:lib/pdf/pagedjs] Printer options\n${optionsOutput}`)
-  }
-
-  let printer = new Printer(printerOptions)
-
-  printer.on('page', (page,pageElement,breakToken) => {
-    if (page.position === 0) {
-      console.info(`[CLI:lib/pdf/pagedjs] loaded`)
-    } 
+  const server = createStaticServer(rootDir)
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
   })
 
-  printer.on('rendered', (msg) => {
-    console.info(`[CLI:lib/pdf/pagedjs] ${msg}`)
-  })
-
-  printer.on('postprocessing', () => {
-    console.info(`[CLI:lib/pdf/pagedjs] post-processing`)
-  })
-
-  /**
-   * Configure the Paged.js PDF options
-   * @see
-   *
-   * @todo verify options before setting them
-   * @todo catch errors thrown by the printer
-   */
-  const pdfOptions = {
-    outlineTags: options.outlineTags || ['h1'],
-  }
-
-  if (options.debug) {
-    const optionsOutput = JSON.stringify(pdfOptions, null, 2)
-    console.debug(`[CLI:lib/pdf/pagedjs] PDF options\n${optionsOutput}`)
-  }
-
+  const page = await browser.newPage()
   try {
-    if (!fs.existsSync(publicationInput)) {
-      throw new Error(`PDF input file not found at ${publicationInput}. Run "quire build" first.`)
-    }
+    const { port } = server.address()
+    const targetUrl = `http://127.0.0.1:${port}/${encodeURIComponent(fileName)}`
 
-    console.info(`[CLI:lib/pdf/pagedjs] printing ${publicationInput}`)
-
-    const file = await printer.pdf(publicationInput, pdfOptions)
-
-    let pageMap = {}
-
-    // Now it's printed, create the pageMap by running JS in the printer's context
-    let coversFile
-
-    console.info('[CLI:lib/pdf/pagedjs] generating page map')
-    const pages = await printer.browser.pages()
-
-    if (pages.length > 0) {
-      pageMap = await pages[pages.length - 1].evaluate(() => {
-        // Retrieves the pageMap from our plugin
-        return window.pageMap ?? {} // eslint-disable-line no-undef
+    if (debug) {
+      page.on('console', (msg) => {
+        console.debug(`[CLI:lib/pdf/pagedjs:browser:${msg.type()}] ${msg.text()}`)
+      })
+      page.on('pageerror', (err) => {
+        console.debug(`[CLI:lib/pdf/pagedjs:pageerror] ${err.message}`)
       })
     }
 
+    await page.setRequestInterception(false)
+    await page.goto(targetUrl, { timeout, waitUntil: 'networkidle0' })
+
+    // Disable Paged.js auto-run so we can register Quire's `pageTableMapper` handler first
+    await page.evaluate(() => {
+      window.PagedConfig = { auto: false } // eslint-disable-line no-undef
+    })
+
+    await page.addScriptTag({ path: polyfillPath })
+    await page.addScriptTag({ path: PAGED_PLUGIN_PATH })
+
+    console.info('[CLI:lib/pdf/pagedjs] loaded')
+
+    const pageCount = await page.evaluate(async () => {
+      const flow = await window.PagedPolyfill.preview() // eslint-disable-line no-undef
+      return flow?.total || document.querySelectorAll('.pagedjs_page').length // eslint-disable-line no-undef
+    })
+
+    console.info(`[CLI:lib/pdf/pagedjs] rendered ${pageCount} page${pageCount === 1 ? '' : 's'}`)
+
+    // Ensure all fonts and images inside laid-out Paged.js pages are settled before printing
+    await page.evaluate(async () => {
+      if (document.fonts?.ready) { // eslint-disable-line no-undef
+        await document.fonts.ready // eslint-disable-line no-undef
+      }
+    })
+
+    const pageMap = await page.evaluate(() => window.pageMap ?? {}) // eslint-disable-line no-undef
+    const pdfUint8 = await page.pdf({
+      outline: true,
+      preferCSSPageSize: true,
+      printBackground: true
+    })
+
+    return {
+      pageCount,
+      pageMap,
+      pdfBuffer: Buffer.from(pdfUint8)
+    }
+  } finally {
+    await page.close().catch(() => {})
+    await new Promise((resolve) => server.close(() => resolve()))
+  }
+}
+
+/**
+ * Modern in-repo Paged.js PDF generator powered by `puppeteer-core` and `pagedjs`.
+ * Uses system-installed Chrome / Edge / Chromium (or `PUPPETEER_EXECUTABLE_PATH` /
+ * Puppeteer's cache) without requiring legacy `pagedjs-cli` or Puppeteer 20.
+ *
+ * @param  {String} publicationInput  Path to built `_site/pdf.html`
+ * @param  {String} coversInput       Path to built `_site/pdf-covers.html`
+ * @param  {String} output            Destination PDF file path
+ * @param  {Object} [options]
+ */
+export default async (publicationInput, coversInput, output, options = {}) => {
+  if (!fs.existsSync(publicationInput)) {
+    throw new Error(`PDF input file not found at ${publicationInput}. Run "quire build" first.`)
+  }
+
+  const detectedBrowser = detectPdfBrowser()
+  const executablePath = detectedBrowser?.path
+
+  if (!executablePath) {
+    throw new Error(
+      'PDF generation requires Google Chrome, Chromium, or Microsoft Edge for Paged.js, which was not found.\n' +
+      '  To fix this, install Google Chrome/Edge, set PUPPETEER_EXECUTABLE_PATH, or run:\n' +
+      '    npx puppeteer browsers install chrome\n' +
+      '  Or use PrinceXML if installed: quire pdf --lib prince'
+    )
+  }
+
+  console.info(`[CLI:lib/pdf/pagedjs] using ${detectedBrowser.label} (${executablePath})`)
+
+  const { pdfConfig } = options
+  const browser = await puppeteer.launch({
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      '--font-render-hinting=none'
+    ],
+    executablePath,
+    headless: true
+  })
+
+  try {
+    console.info(`[CLI:lib/pdf/pagedjs] printing ${publicationInput}`)
+    const { pageMap, pdfBuffer: file } = await renderDocumentWithPagedJs(browser, publicationInput, options)
+
+    let coversFile
     if (pdfConfig?.pagePDF?.coverPage === true && fs.existsSync(coversInput)) {
       console.info(`[CLI:lib/pdf/pagedjs] printing ${coversInput}`)
+      const coversResult = await renderDocumentWithPagedJs(browser, coversInput, options)
+      coversFile = coversResult.pdfBuffer
 
-      const coverPrinter = new Printer(printerOptions)
-      try {
-        coversFile = await coverPrinter.pdf(coversInput, pdfOptions)
-
-        const coverPages = await coverPrinter.browser.pages()
-
-        if (coverPages.length > 0) {
-          const coversMap = await coverPages[coverPages.length - 1].evaluate(() => {
-            // Retrieves the pageMap from our plugin
-            return window.pageMap ?? {} // eslint-disable-line no-undef
-          })
-
-          Object.values(coversMap).forEach((cov) => {
-            if (cov.id in pageMap) {
-              pageMap[cov.id].coverPage = cov.startPage
-            }
-          })
+      Object.values(coversResult.pageMap).forEach((cov) => {
+        if (cov.id in pageMap) {
+          pageMap[cov.id].coverPage = cov.startPage
         }
-      } finally {
-        await coverPrinter.close?.()
-      }
+      })
     }
 
     if (file && output) {
@@ -148,21 +185,7 @@ export default async (publicationInput, coversInput, output, options = {}) => {
         )
       )
     }
-  } catch (error) {
-    const rawMessage = error?.message || String(error)
-    if (/Could not find Chrome|executablePath|browser was not found/i.test(rawMessage)) {
-      throw new Error(
-        'PDF generation requires Chrome, Chromium, or Microsoft Edge for Paged.js, which was not found.\n' +
-        '  To fix this, install Google Chrome/Edge, set PUPPETEER_EXECUTABLE_PATH, or run:\n' +
-        '    npx puppeteer browsers install chrome\n' +
-        '  Or use PrinceXML if installed: quire pdf --lib prince' +
-        (options.debug ? `\n\nOriginal error:\n${rawMessage}` : '')
-      )
-    }
-    throw error
   } finally {
-    if (printer?.browser) {
-      await printer.close?.()
-    }
+    await browser.close().catch(() => {})
   }
 }
