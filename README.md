@@ -87,13 +87,13 @@ Quire is built around [Eleventy](https://www.11ty.dev/) (v3.2+) and [Vite](https
 
 | Option            | Result                                  |
 | ----------------- | --------------------------------------- |
-| `-V, --version`   | Output the version number               |
+| `-v, --version`   | Output the version number               |
 | `-h, --help`      | Output usage information                |
 
 | Command | Result |
 | --- | --- |
 | `new [projectPath]` | Interactive wizard to create a new Quire book (`--template blank\|monograph\|catalogue\|demo`, `--modern-css`, `--eject`) |
-| `studio` | Launch the local visual authoring companion backed 100% by plain-text Markdown & YAML |
+| `studio` | Launch the local visual authoring companion backed 100% by plain-text Markdown & YAML (`--no-open`) |
 | `preview` | Run the live Eleventy/Vite preview server |
 | `build` | Build the static HTML publication into `_site/` |
 | `export` | Validate and generate Web, EPUB 3.0, and PDF in a single command (`--formats web,epub,pdf`) |
@@ -103,44 +103,37 @@ Quire is built around [Eleventy](https://www.11ty.dev/) (v3.2+) and [Vite](https
 | `add <page\|artwork>` | Safely scaffold a new page or atomically sync image, `figures.yaml`, `objects.yaml`, and catalogue entry |
 | `doctor` | Diagnose Node, Git, PDF browser, and current publication health in plain English |
 | `update` | Safely update `.quire-engine/` (`--check`, `--migrate`, `--dry-run`) with automatic customization backups |
-| `server` | Serve built `_site/` locally for final review |
+| `eject` | Promote a decoupled `.quire-engine/` project to full project-root ownership (`--dry-run`, `--force`) |
+| `server` | Serve built `_site/` locally for final review (`--no-open`) |
 | `deploy` | Generate a GitHub Pages workflow (matching your active Git branch) and `.devcontainer` config |
 | `info` | Read-only diagnostic summary of project layout and engine/CLI versions |
 | `clean` | Remove generated build outputs |
 
-See [`docs/fork/README.md`](./docs/fork/README.md) for the full experimental changelog, architecture decisions, and testing logs, or visit [Quire's upstream documentation](https://quire.getty.edu/docs-v1/quire-commands/) for general publishing guides.
+See [`docs/fork/README.md`](./docs/fork/README.md) for the full experimental changelog, architecture decisions, and testing logs. For general Quire publishing concepts, see Getty's [upstream documentation](https://quire.getty.edu/docs-v1/quire-commands/).
 
-## Contributing to Quire 
+> [!NOTE]
+> **Fork vs. Official Getty Release**: Running `npm install --global @thegetty/quire-cli` from npm installs **Getty's upstream release**, which does *not* include this fork's experimental features (`quire studio`, `quire doctor`, `quire export`, `.quire-engine/`, `--modern-css`, `quire eject`, or `quire.config.js` hooks). To test this experimental fork, clone `ndeines/quire` directly or open it in GitHub Codespaces as shown above.
 
-There are [many ways to contribute](https://github.com/thegetty/quire/blob/main/CONTRIBUTING.md#identify-a-contribution-to-make). No matter what level of experience you have, we welcome all contributions, big and small.
+## Contributing to This Experimental Fork (`ndeines/quire`)
 
-The first step to any contribution is to post a new issue or comment on an existing issue [on our issue tracker](https://github.com/thegetty/quire/issues). Please label your issues to the best of your abilities.
+This fork is an active experimental testbed—please **do not** report fork-specific issues or pull requests to `thegetty/quire`.
 
-Possible contributions include:
+1. Install dependencies from the repository root: `npm install`
+2. Run lint, fast unit tests, and security audit across both workspaces:
+   ```bash
+   npm run lint
+   npm run test:unit
+   npm audit
+   ```
+3. Document phase rationales, architectural tradeoffs (ADRs), and QA regression results in [`docs/fork/`](./docs/fork/README.md) alongside your pull request on [`ndeines/quire`](https://github.com/ndeines/quire/pulls).
 
-**Fix or Report a Bug**
--   [Post a new bug](https://github.com/thegetty/quire/issues)
--   [Find an existing bug to work on](https://github.com/thegetty/quire/issues)
+---
 
-**Improve Documentation**
--   [Propose a new section or edit](https://github.com/thegetty/quire-docs/issues) 
--   [Find an existing improvement to work on](https://github.com/thegetty/quire-docs/issues)
+## Upstream Getty Quire Attribution & Contributors
 
-**Translate the Documentation**
--   [Volunteer to do some translation](https://github.com/thegetty/quire-docs/issues)
+This experimental fork builds on [Getty's open-source Quire project](https://github.com/thegetty/quire) (3-clause BSD license). To contribute to the official upstream Getty project, see [`thegetty/quire` Contributing Guidelines](https://github.com/thegetty/quire/blob/main/CONTRIBUTING.md).
 
-**Write an Article**
--   [Share your article idea](https://github.com/thegetty/quire/issues)
-
-**Develop a New Feature or Theme**
-
--   [Post your feature idea](https://github.com/thegetty/quire/issues)
-
-For more information visit our complete [Contributing Guidelines](https://github.com/thegetty/quire/blob/main/CONTRIBUTING.md). 
-
-## Thank you, Contributors
-
-Thank you to our growing list of contributors who have made Quire what it is and are working on what it will be! They’ve participated in the forum, shared their projects, reported bugs, written/edited documentation, contributed code, and spoken about Quire at conferences.
+Thank you to Getty and the Quire community contributors who built the upstream foundation:
   
 - [@1000camels](https://github.com/1000camels)
 - [@ACMAA](https://github.com/ACMAA)

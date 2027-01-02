@@ -156,11 +156,11 @@ export default (eleventyConfig) => {
    * Accessibility metadata with defaults per EPUB accessibility standards
    */
   const {
-    accessibilitySummary = 'This publications meets baseline accessibility standards',
+    accessibilitySummary = 'This publication meets baseline accessibility standards.',
     accessMode = ['textual', 'visual'],
     accessModeSufficient = ['textual,visual', 'textual'],
-    accessibilityFeature = ['unknown'],
-    accessibilityHazard = ['unknown']
+    accessibilityFeature = ['structuralNavigation'],
+    accessibilityHazard = ['none']
   } = accessibilityMetadata || {}
 
   return {

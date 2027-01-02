@@ -1,8 +1,9 @@
-# Zero-admin Quire CLI installer for Windows PowerShell.
+# Zero-admin Quire CLI installer for Windows PowerShell (ndeines/quire experimental fork).
 # Uses CurrentUser execution policy scope — never requires Administrator privileges.
+# When run from a local clone of ndeines/quire, installs this fork's packages/cli.
 $ErrorActionPreference = "Stop"
 
-Write-Host "=== Quire Zero-Admin Installer (Windows) ===" -ForegroundColor Cyan
+Write-Host "=== Quire Zero-Admin Installer (Windows — ndeines/quire fork) ===" -ForegroundColor Cyan
 
 # Ensure user-level scripts (like npm's quire.ps1 shim) can run without Admin elevation
 $currentPolicy = Get-ExecutionPolicy -Scope CurrentUser
@@ -22,8 +23,17 @@ if ($nodeMajor -lt 22) {
   Write-Host "Warning: Detected Node.js $(node -v). Quire recommends Node.js v22 LTS." -ForegroundColor Yellow
 }
 
-Write-Host "Installing @thegetty/quire-cli into your user npm prefix..."
-npm install --global @thegetty/quire-cli
+$repoCliDir = if ($PSScriptRoot) { Join-Path (Split-Path $PSScriptRoot -Parent) "packages\cli" } else { "" }
+if ($repoCliDir -and (Test-Path (Join-Path $repoCliDir "package.json"))) {
+  Write-Host "Detected local ndeines/quire fork checkout at $repoCliDir."
+  Write-Host "Installing experimental fork CLI into your user npm prefix..."
+  npm install --global $repoCliDir
+} else {
+  Write-Host "Note: No local ndeines/quire checkout detected." -ForegroundColor Yellow
+  Write-Host "Installing Getty's upstream published @thegetty/quire-cli from npm."
+  Write-Host "To install this experimental fork instead, clone https://github.com/ndeines/quire and run scripts\install-quire.ps1 from the repo."
+  npm install --global @thegetty/quire-cli
+}
 
 Write-Host ""
 Write-Host "Verifying installation with 'quire doctor'..." -ForegroundColor Green

@@ -83,20 +83,20 @@ export const isDecoupledProject = (root = process.cwd()) => {
 export function resolveProjectPaths(rootDir = process.cwd()) {
   const resolvedRoot = path.resolve(rootDir)
   const resolvedEleventyRoot = getEleventyRoot(resolvedRoot)
+  const decoupled = isDecoupledProject(resolvedRoot)
   const inputDir = path.join(resolvedRoot, 'content')
-  const hasLocalComputedData = fs.existsSync(path.join(inputDir, '_computed'))
 
   return {
     projectRoot: resolvedRoot,
     eleventyRoot: resolvedEleventyRoot,
-    isDecoupled: isDecoupledProject(resolvedRoot),
+    isDecoupled: decoupled,
     config: path.join(resolvedEleventyRoot, '.eleventy.js'),
     input: 'content',
     output: '_site',
     epub: '_epub',
-    data: hasLocalComputedData
-      ? '_computed'
-      : path.relative(inputDir, path.join(resolvedEleventyRoot, 'content', '_computed')),
+    data: decoupled
+      ? path.relative(inputDir, path.join(resolvedEleventyRoot, 'content', '_computed'))
+      : '_computed',
     includes: path.relative(inputDir, path.join(resolvedEleventyRoot, '_includes')),
     layouts: path.relative(inputDir, path.join(resolvedEleventyRoot, '_layouts')),
     public: './public',

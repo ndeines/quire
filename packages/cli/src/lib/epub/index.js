@@ -15,7 +15,7 @@ export default async (name = 'epubjs', options = {}) => {
 
   switch (normalizedName) {
     case 'epubjs': {
-      lib.name = 'Epub.js'
+      lib.name = 'native EPUB 3.0 packager'
       lib.options = options
       lib.path = path.join(__dirname, 'epub.js')
       break

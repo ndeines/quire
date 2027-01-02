@@ -59,7 +59,8 @@ export default function (eleventyConfig) {
 
     if (coversMarkups.length > 0) {
       try {
-        writeArtifact('pdf-covers.html', coversHtml)
+        const normalizedCoversHtml = coversHtml.replace(/src="\/_assets\//g, 'src="_assets/')
+        writeArtifact('pdf-covers.html', normalizedCoversHtml)
       } catch (error) {
         logger.error(`Eleventy transform for PDF error writing covers HTML output for PDF. ${error}`)
         throw error

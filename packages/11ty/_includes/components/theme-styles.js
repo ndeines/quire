@@ -298,7 +298,8 @@ export function buildThemeCss (theme, { forPrint = false, includeFontImport = fa
     printBlocks.push(`@page:right { ${rightPageDecls.join(' ')} }`)
   }
   if (printBaseFontSize) {
-    printBlocks.push(`html { font-size: ${printBaseFontSize}; }`)
+    rootVars.push(`--quire-print-base-font-size: ${printBaseFontSize};`)
+    printBlocks.push(`html, body { font-size: ${printBaseFontSize}; }`)
   }
   if (bodyFont) {
     printBlocks.push(`body, .quire-page__content, .quire-page__content p { font-family: ${bodyFont}; }`)

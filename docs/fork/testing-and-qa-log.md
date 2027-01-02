@@ -7,7 +7,7 @@ Every phase on `ndeines/quire` requires:
 
 ---
 
-## Automated Health Trajectory (Baseline → Phase 7)
+## Automated Health Trajectory (Baseline → Phase 8C)
 
 | Milestone | CLI AVA Tests | 11ty AVA Tests | 11ty IIIF Manifest (`node:test`) | ESLint Status | `npm audit` Vulnerabilities |
 | :--- | :---: | :---: | :---: | :--- | :--- |
@@ -15,7 +15,8 @@ Every phase on `ndeines/quire` requires:
 | **Phase 1–5 (PRs #1–#5)** | 34 | 42 | 5 | ESLint 8 (0 errors) | 29 *(unchanged; UX & feature focus)* |
 | **Phase 6 (PR #6)** | 42 | 45 | 5 | ESLint 8 (0 errors) | 29 *(audited & triaged for E3/E4)* |
 | **Phase 7 (PR #7)** | 57 | 48 | 5 | ESLint 10 flat config (0 errors) | 0 *(0 Critical, 0 High, 0 Mod, 0 Low across 949 pkgs)* |
-| **Phase 8A (PR #8)** | **64** | **49** | **5** | **ESLint 10 (`globals.nodeBuiltin`, 0 errors)** | **0** *(0 Critical, 0 High, 0 Mod, 0 Low across 949 pkgs)* |
+| **Phase 8A (PR #8)** | 64 | 49 | 5 | ESLint 10 (`globals.nodeBuiltin`, 0 errors) | 0 *(0 Critical, 0 High, 0 Mod, 0 Low across 949 pkgs)* |
+| **Phase 8B + 8C (PR #9)** | **70** | **52** | **5** | **ESLint 10 + Root CI `npm run lint` (0 errors)** | **0** *(0 Critical, 0 High, 0 Mod, 0 Low across 949 pkgs)* |
 
 ---
 
@@ -66,4 +67,23 @@ Every phase on `ndeines/quire` requires:
 | 5 | **P0-5 ESM** | Relative local starter path (`../refs/quire-starter-default`) | **PASS** | `quire new` exited `0` with zero `ReferenceError: __dirname is not defined` |
 | 6 | **P0-6 Meta** | Title with `"` + `<` + `&` in `dublin-core.js` | **PASS** | `quire build` exited `0` (zero Vite `parse5` error); `_site/index.html` emits properly escaped `content="Arts &amp; &quot;Crafts&quot;: &lt;Modern&gt; Publishing"` |
 | 7 | **P0-7 Hygiene** | Root `README.md` zero-admin instructions & clean `git status` | **PASS** | Upstream `sudo chown` / Admin PowerShell instructions removed; working tree clean |
+
+### Phase 8B + 8C QA Session (PR #9 — 15 / 15 PASS, 0 FAIL)
+*Branch: `phase-8bc-modern-css-epub-and-dx` @ `9aece3e` (14/15 initial pass + `pdf.liquid` `<meta charset="utf-8" />` fix re-verified live)*
+
+| # | Area | Check | Verdict | Exact Evidence & Metrics |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | **CI & Audit** | Root `npm run lint`, `npm run test:unit`, `npm audit --audit-level=high` | **PASS** | 0 lint errors; **127/127 tests passing** (**70** CLI AVA + **52** 11ty AVA + **5** IIIF manifest); `0` vulnerabilities |
+| 2 | **CLI DX** | `quire --help`, `quire pdf --lib bogus`, `quire server --help` | **PASS** | `eject` listed; dead `version` subcommand removed; `quire pdf --lib bogus` exits `1` (`Allowed choices are pagedjs, prince.`); `quire server --help` exposes `--no-open` |
+| 3 | **8B EPUB Size** | Font bloat elimination on `--modern-css` demo & blank books | **PASS** | **0 bytes** of unused starter fonts bundled (`6.6 MB` under `content/_assets/fonts/` excluded); blank `--modern-css` EPUB = **`14,841 B` (`14.5 KB`)** |
+| 4 | **8B EPUB OCF3** | ZIP & OPF integrity (`fflate`) + XHTML cleanup | **PASS** | `0` `.eot`, `0` `.scss`; `mimetype` first & uncompressed (`application/epub+zip`); `31/31` OPF `<item href>` entries present under `ops/`; `0` literal `unknown` accessibility values; `properties="svg nav"` verified; `11/11` XHTML files have 0 `<style>`, 0 `<script>`, 0 `<objects-catalog>`; SVG `<symbol>` sprite preserved on `page-02_pdf-epub-copyright.xhtml` |
+| 5 | **8B PDF Prepress** | `_site/pdf.html` & `_site/pdf-covers.html` anchors, escaping, UTF-8 | **PASS** | `0` `&amp;amp;` double-escapes; `mailto:`, `tel:`, `#local-section`, and `href=""` preserved untouched while `/intro/` → `#page-intro`; `<meta charset="utf-8" />` present in BOTH `_site/pdf.html` (fixed in `9aece3e` & re-verified live) and `_site/pdf-covers.html` |
+| 6 | **8B Modern CSS** | Zero leftover `.scss` partials & `@layer quire-base` | **PASS** | `0` `.scss`/`.sass` files under `content/_assets/styles/` or `content/_assets/fonts/`; `modern.css` wrapped in `@layer quire-base` |
+| 7 | **8B Theme Cascade** | `theme.yaml` palette & `print.base_font_size` override | **PASS** | `quire validate` exit `0`; `_site/index.html` emits `--quire-accent-color: #8b3a2b` & `--quire-background-color: #f4efe6`; `_site/pdf.css` emits `--quire-print-base-font-size: 9.5pt` and `html, body { font-size: 9.5pt; }` |
+| 8 | **8B Schemas & Studio** | `quire deploy --devcontainer` `yaml.schemas` & Studio UI fields | **PASS** | `.devcontainer/devcontainer.json` & `.vscode/settings.json` wire all 7 `yaml.schemas` (`publication`, `config`, `figures`, `objects`, `outline`, `references`, `theme`); Studio `ui.html` exposes `fig-zoom`, `ref-short`, `ref-sort-as` |
+| 9 | **8B Fork Clarity** | Root `README.md`, `packages/cli/README.md`, `scripts/install-quire.{sh,ps1}` | **PASS** | Unmistakable `ndeines/quire` experimental fork vs. Getty upstream `@thegetty/quire-cli` distinction; zero `sudo chown` or Admin PowerShell steps; `-v, --version` and `eject` documented |
+| 10 | **8C Extensibility** | Live decoupled `.quire-engine/` build with all 5 hooks | **PASS** | Single `quire build` exit `0` rendered `quire.config.js` shortcode (`PHASE8C-SHORTCODE-OK`), project-root `_layouts/custom-exhibition.liquid` (`PHASE8C-LAYOUT-OVERRIDE-OK`), project-root `_includes/custom-banner.liquid` (`PHASE8C-INCLUDE-OVERRIDE-OK`), project-root `content/_computed/projectMeta.js` (`PHASE8C-COMPUTED-OK`) with engine `eleventyComputed.js` canonical URL still intact, and `content/_assets/javascript/custom.js` bundled into `_site/_assets/index-*.js` (`PHASE8C-CUSTOM-JS-OK`) |
+| 11 | **8C `quire eject`** | `--dry-run`, live promotion, override preservation, ejected rebuild | **PASS** | `--dry-run` left `.quire-engine/` untouched (`29` promoted, `3` preserved); live `quire eject` removed `.quire-engine/`, promoted engine + `content/_computed/eleventyComputed.js`, preserved all custom `_layouts/`/`_includes/`/`_computed/`/`quire.config.js`, set `"ejected": true` in `.quire`; clean rebuild exited `0` with all 5 markers intact; repeat `quire eject` cleanly reported already ejected |
+| 12 | **Hygiene** | Repository `git status` | **PASS** | Working tree clean on `phase-8bc-modern-css-epub-and-dx` |
+
 

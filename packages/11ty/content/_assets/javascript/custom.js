@@ -1,4 +1,4 @@
-// Use this file to add custom JavaScript
-//
-// A number of JavaScript functions and libraries are included with Quire,
-// to see which ones, check the files in themes/quire-starter-theme/source/js // and the list of dependencies in themes/quire-starter-theme/package.json
+// Add custom client-side JavaScript for your publication here.
+// This file is automatically imported and bundled by Vite alongside Quire's
+// application scripts (`content/_assets/javascript/application/index.js`) and
+// is preserved across `quire update`.

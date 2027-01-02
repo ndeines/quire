@@ -242,6 +242,9 @@ function syncEngineAssets(engineSourceDir, projectPath, { preserveCustomJs = fal
 
   if (savedCustomJs !== null) {
     fs.writeFileSync(customJsPath, savedCustomJs, 'utf8')
+  } else if (!fs.existsSync(customJsPath)) {
+    fs.mkdirSync(path.dirname(customJsPath), { recursive: true })
+    fs.writeFileSync(customJsPath, '// Add custom client-side JavaScript for your publication here.\n', 'utf8')
   }
 
   if (modernCssActive) {

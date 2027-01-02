@@ -96,8 +96,11 @@ function normalizeManifestUrl(rawUrl) {
     .replace(/^\/+/, '')
 }
 
+const VALID_EPUB_FONT_EXTS = new Set(['.woff2', '.woff', '.otf', '.ttf'])
+
 /**
- * Recursively collect relative POSIX paths of all font files under `<inputDir>/_assets/fonts/`.
+ * Recursively collect relative POSIX paths of valid EPUB3 core font files under `<inputDir>/_assets/fonts/`.
+ * Excludes obsolete `.eot`, `.scss`, and non-font files that trigger EPUBCheck Non-Core Media Type errors.
  *
  * @param  {String} inputDir
  * @return {Array<String>}
@@ -112,12 +115,49 @@ function collectFontFiles(inputDir) {
       if (entry.isDirectory()) {
         walk(full)
       } else if (entry.isFile()) {
-        results.push(path.relative(inputDir, full).split(path.sep).join('/'))
+        const ext = path.extname(entry.name).toLowerCase()
+        if (VALID_EPUB_FONT_EXTS.has(ext)) {
+          results.push(path.relative(inputDir, full).split(path.sep).join('/'))
+        }
       }
     }
   }
   walk(fontsDir)
   return results.sort()
+}
+
+/**
+ * Build a minimal standards-compliant EPUB 3.0 Navigation Document (`nav.xhtml`)
+ * when a publication omits a `layout: table-of-contents` page (`rel: 'contents'`).
+ *
+ * @param  {String} title
+ * @param  {String} language
+ * @param  {Array<String>} readingOrderHrefs
+ * @return {String}
+ */
+export function buildFallbackNavXhtml(title, language, readingOrderHrefs = []) {
+  const items = readingOrderHrefs.map((href, idx) => {
+    const label = path.basename(href, path.extname(href)).replace(/^page-\d+_/, '').replace(/[-_]+/g, ' ') || `Section ${idx + 1}`
+    return `        <li><a href="${escapeXml(href)}">${escapeXml(label)}</a></li>`
+  })
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${escapeXml(language)}" lang="${escapeXml(language)}">`,
+    '  <head>',
+    '    <meta charset="utf-8" />',
+    `    <title>${escapeXml(title || 'Contents')}</title>`,
+    '  </head>',
+    '  <body>',
+    '    <nav epub:type="toc" id="toc">',
+    '      <h1>Contents</h1>',
+    '      <ol>',
+    ...(items.length ? items : ['        <li><a href="nav.xhtml">Contents</a></li>']),
+    '      </ol>',
+    '    </nav>',
+    '  </body>',
+    '</html>',
+    ''
+  ].join('\n')
 }
 
 /**
@@ -144,9 +184,10 @@ export function buildContainerXml() {
  * @param  {Object} manifest
  * @param  {Object} [options]
  * @param  {Array<String>} [options.extraFiles=[]]
- * @return {{ opfXml: String, includedFiles: Array<String> }}
+ * @param  {Function} [options.fileExists]  Optional existence predicate `(relUrl) => boolean`
+ * @return {{ opfXml: String, includedFiles: Array<String>, syntheticFiles: Object<string, string> }}
  */
-export function buildPackageOpf(manifest, { extraFiles = [] } = {}) {
+export function buildPackageOpf(manifest, { extraFiles = [], fileExists } = {}) {
   const rawLang = Array.isArray(manifest.languages)
     ? (manifest.languages[0] || 'en')
     : (manifest.languages || 'en')
@@ -154,7 +195,7 @@ export function buildPackageOpf(manifest, { extraFiles = [] } = {}) {
   const pubId = manifest.id ? String(manifest.id).trim() : `urn:uuid:${crypto.randomUUID()}`
 
   // EPUB 3 requires `dcterms:modified` in `YYYY-MM-DDThh:mm:ssZ` format
-  let modified = typeof manifest.dateModified === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(manifest.dateModified)
+  const modified = typeof manifest.dateModified === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(manifest.dateModified)
     ? manifest.dateModified
     : new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -207,16 +248,18 @@ export function buildPackageOpf(manifest, { extraFiles = [] } = {}) {
     }
   })
 
-  const addSchemaMeta = (prop, values) => {
+  const addSchemaMeta = (prop, values, { skipUnknown = false } = {}) => {
     const list = Array.isArray(values) ? values : (values ? [values] : [])
     for (const val of list) {
-      if (val) metaLines.push(`    <meta property="schema:${prop}">${escapeXml(val)}</meta>`)
+      if (!val) continue
+      if (skipUnknown && String(val).trim().toLowerCase() === 'unknown') continue
+      metaLines.push(`    <meta property="schema:${prop}">${escapeXml(val)}</meta>`)
     }
   }
   addSchemaMeta('accessMode', manifest.accessMode)
   addSchemaMeta('accessModeSufficient', manifest.accessModeSufficient)
-  addSchemaMeta('accessibilityFeature', manifest.accessibilityFeature)
-  addSchemaMeta('accessibilityHazard', manifest.accessibilityHazard)
+  addSchemaMeta('accessibilityFeature', manifest.accessibilityFeature, { skipUnknown: true })
+  addSchemaMeta('accessibilityHazard', manifest.accessibilityHazard, { skipUnknown: true })
   addSchemaMeta('accessibilitySummary', manifest.accessibilitySummary)
 
   const usedIds = new Set()
@@ -224,14 +267,22 @@ export function buildPackageOpf(manifest, { extraFiles = [] } = {}) {
   const manifestLines = []
   const spineLines = []
   const includedFiles = []
+  const readingOrderHrefs = []
+  const syntheticFiles = {}
+  let hasNavItem = false
 
-  const addManifestItem = (entry, { inSpine = false } = {}) => {
+  const addManifestItem = (entry, { inSpine = false, isSynthetic = false } = {}) => {
     const rawUrl = typeof entry === 'string' ? entry : entry?.url
     if (!rawUrl || /^https?:\/\//i.test(rawUrl)) return
     const href = normalizeManifestUrl(rawUrl)
     if (!href || seenUrls.has(href)) return
+    if (!isSynthetic && typeof fileExists === 'function' && !fileExists(href)) {
+      return
+    }
     seenUrls.add(href)
-    includedFiles.push(href)
+    if (!isSynthetic) {
+      includedFiles.push(href)
+    }
 
     const id = makeUniqueItemId(href, usedIds)
     const mediaType = resolveMediaType(href, typeof entry === 'object' ? entry.encodingFormat : undefined)
@@ -246,6 +297,9 @@ export function buildPackageOpf(manifest, { extraFiles = [] } = {}) {
     if (typeof entry === 'object' && entry.rel === 'cover-image') {
       props.add('cover-image')
     }
+    if (props.has('nav')) {
+      hasNavItem = true
+    }
 
     const propsAttr = props.size > 0 ? ` properties="${escapeXml([...props].join(' '))}"` : ''
     manifestLines.push(
@@ -253,6 +307,7 @@ export function buildPackageOpf(manifest, { extraFiles = [] } = {}) {
     )
 
     if (inSpine) {
+      readingOrderHrefs.push(href)
       spineLines.push(`    <itemref idref="${escapeXml(id)}" linear="yes"/>`)
     }
   }
@@ -265,6 +320,16 @@ export function buildPackageOpf(manifest, { extraFiles = [] } = {}) {
   }
   for (const extra of extraFiles) {
     addManifestItem({ url: extra }, { inSpine: false })
+  }
+
+  // EPUB 3.0 requires exactly one Navigation Document (`properties="nav"`)
+  if (!hasNavItem) {
+    const fallbackHref = seenUrls.has('nav.xhtml') ? 'quire-nav.xhtml' : 'nav.xhtml'
+    syntheticFiles[fallbackHref] = buildFallbackNavXhtml(manifest.title || 'Contents', language, readingOrderHrefs)
+    addManifestItem(
+      { encodingFormat: 'application/xhtml+xml', properties: ['nav'], url: fallbackHref },
+      { inSpine: false, isSynthetic: true }
+    )
   }
 
   const opfXml = [
@@ -283,7 +348,7 @@ export function buildPackageOpf(manifest, { extraFiles = [] } = {}) {
     ''
   ].join('\n')
 
-  return { includedFiles, opfXml }
+  return { includedFiles, opfXml, syntheticFiles }
 }
 
 /**
@@ -307,7 +372,17 @@ export async function packageEpubFromManifest(inputDir, outputPath, options = {}
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
   const fontFiles = collectFontFiles(inputDir)
-  const { includedFiles, opfXml } = buildPackageOpf(manifest, { extraFiles: fontFiles })
+  const { includedFiles, opfXml, syntheticFiles } = buildPackageOpf(manifest, {
+    extraFiles: fontFiles,
+    fileExists: (relFile) => {
+      const absFile = path.join(inputDir, relFile)
+      const exists = fs.existsSync(absFile)
+      if (!exists && options.debug) {
+        console.warn(`[CLI:lib/epub] Manifest asset missing on disk, excluding from OPF: ${absFile}`)
+      }
+      return exists
+    }
+  })
 
   // Object insertion order in JS guarantees `mimetype` is the very first entry in the ZIP
   const zipEntries = {
@@ -316,14 +391,12 @@ export async function packageEpubFromManifest(inputDir, outputPath, options = {}
     'ops/package.opf': [strToU8(opfXml), { level: 6 }]
   }
 
+  for (const [relFile, content] of Object.entries(syntheticFiles)) {
+    zipEntries[`ops/${relFile}`] = [strToU8(content), { level: 6 }]
+  }
+
   for (const relFile of includedFiles) {
     const absFile = path.join(inputDir, relFile)
-    if (!fs.existsSync(absFile)) {
-      if (options.debug) {
-        console.warn(`[CLI:lib/epub] Manifest asset missing on disk, skipping: ${absFile}`)
-      }
-      continue
-    }
     const bytes = await fs.promises.readFile(absFile)
     zipEntries[`ops/${relFile}`] = [new Uint8Array(bytes), { level: 6 }]
   }

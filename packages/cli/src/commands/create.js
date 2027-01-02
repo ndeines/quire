@@ -186,11 +186,14 @@ export default class CreateCommand extends Command {
       const templateLabel = setup.template !== 'demo'
         ? `Template: ${chalk.bold(setup.template)}\n`
         : ''
+      const stylesLabel = options.modernCss
+        ? `Styles:   ${chalk.bold('Modern CSS (Bulma-free, zero Sass)')}\n`
+        : ''
 
       const message = [
         chalk.green.bold('Theme and dependencies successfully installed!'),
         '',
-        `${templateLabel}Project created at: ${chalk.bold(resolvedPath)}`,
+        `${templateLabel}${stylesLabel}Project created at: ${chalk.bold(resolvedPath)}`,
         '',
         chalk.bold('Next steps:'),
         cdStep,

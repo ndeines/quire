@@ -65,12 +65,13 @@ const getAttributes = ({ data }, { object_card, objects }) => {
   display: block;
   border-radius: 2px;
   box-shadow: none;
-  background-color: #ffffff;
-  color: #CB3434;
+  background-color: var(--quire-background-color, #ffffff);
+  color: var(--quire-accent-color, #CB3434);
 }
 
 .object-card:hover {
-  color: #a02a2a;
+  color: var(--quire-accent-color, #a02a2a);
+  opacity: 0.9;
 }
 
 .object-card__image img {
@@ -98,7 +99,7 @@ const getAttributes = ({ data }, { object_card, objects }) => {
 .object-card .arrow {
   font-size: 1.125em;
   line-height: 1.22em;
-  font-family: "IBM Plex Sans Condensed", sans-serif;
+  font-family: var(--quire-heading-font, "IBM Plex Sans Condensed", sans-serif);
   font-weight: 700;
 }
 
@@ -110,14 +111,14 @@ const getAttributes = ({ data }, { object_card, objects }) => {
 .object-card .arrow {
   margin-left: 4px;
   position: absolute;
-  fill: #CB3434;
+  fill: var(--quire-accent-color, #CB3434);
   transition: all .25s ease;
 }
 
 .object-card:hover .arrow {
   transform: translate(0.75em);
   -webkit-transition: all .25s ease;
-  fill: #a02a2a;
+  fill: var(--quire-accent-color, #a02a2a);
 }
 
 .object-card .arrow svg {
@@ -126,6 +127,6 @@ const getAttributes = ({ data }, { object_card, objects }) => {
 }
 
 .object-card__field {
-  color: rgb(51, 51, 51);
+  color: var(--quire-text-color, rgb(51, 51, 51));
 }
 </style>

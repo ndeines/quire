@@ -24,14 +24,22 @@ export default async function (eleventyConfig, collections, content) {
 
   const writeOutput = writer(eleventyConfig)
 
+  const removeHTML = eleventyConfig.getFilter('removeHTML')
+
   /**
-   * Truncated page or section title for footer
+   * Truncated page or section title for footer (decoded plain text so JSDOM doesn't double-escape `&amp;amp;`)
    * @param  {Object} page
    * @return {String} Formatted page or section title
    */
   const formatTitle = ({ label, short_title: shortTitle, title }) => {
     const truncatedTitle = shortTitle || truncate(title, 35)
-    return pageTitle({ label, title: truncatedTitle })
+    const raw = removeHTML(pageTitle({ label, title: truncatedTitle }) || '')
+    return raw
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, '\'')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
   }
 
   /**
@@ -67,7 +75,8 @@ export default async function (eleventyConfig, collections, content) {
   }
 
   /**
-   * Transform relative links to anchor links
+   * Transform relative internal page links into PDF section `#page-...` anchors
+   * without corrupting empty hrefs, in-page `#fragment` links, or external/mailto/tel URLs.
    *
    * @param      {HTMLElement}  element
    */
@@ -75,9 +84,23 @@ export default async function (eleventyConfig, collections, content) {
     const nodes = element.querySelectorAll('a:not(.footnote-backref, .footnote-ref-anchor)')
     nodes.forEach((a) => {
       const url = a.getAttribute('href')
+      if (!url || !url.trim()) return
+      const trimmed = url.trim()
+      if (trimmed.startsWith('#') || /^(https?|mailto|tel):/i.test(trimmed)) {
+        return
+      }
 
-      const regex = /https?:\/\//
-      const href = regex.test(url) ? url : slugify(`page-${url}`).replace(/^([^#])/, '#$1')
+      const [pagePath, hashFragment] = trimmed.split('#')
+      const normalizedPath = pagePath.replace(/^\/+|\/+$/g, '')
+      if (!normalizedPath) {
+        if (hashFragment) {
+          a.setAttribute('href', `#${hashFragment}`)
+        }
+        return
+      }
+      const href = hashFragment
+        ? `#${hashFragment}`
+        : slugify(`page-${normalizedPath}`).replace(/^([^#])/, '#$1')
 
       a.setAttribute('href', href)
     })
@@ -195,12 +218,18 @@ export default async function (eleventyConfig, collections, content) {
      *
      **/
 
-    // Feed the CSL processor an access date (@todo: either make this work or use the func above..)
+    const formatMlaDate = (date = new Date()) => {
+      const monthNames = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.']
+      return `${date.getDate()} ${monthNames[date.getMonth()]} ${date.getFullYear()}`
+    }
+
     const pageCiteData = citePage({ page, context: 'page', type: 'mla' })
-    const mla = formatCitation(
-      { ...pageCiteData, accessed: '01 Oct 1999' },
+    const accessedDate = formatMlaDate(new Date())
+    const rawMla = formatCitation(
+      { ...pageCiteData, accessed: accessedDate },
       { page, context: 'page', type: 'mla' }
     )
+    const mla = String(rawMla || '').replace(/Accessed\s+DD\s+Mon\.\s+YYYY\.?/i, `Accessed ${accessedDate}.`)
     const pageCitations = {
       chicago: citation({ context: 'page', page, type: 'chicago' }),
       mla
@@ -287,7 +316,8 @@ export default async function (eleventyConfig, collections, content) {
 
   collections.pdf[pageIndex].sectionElement = sectionElement.outerHTML
 
-  if (hasPagePDF && hasCoverPage) {
+  const coverSlug = slugify(currentPage.data.pageData?.url || '')
+  if (hasPagePDF && hasCoverPage && currentPage.data.layout !== 'cover' && coverSlug) {
     collections.pdf[pageIndex].coverPageData = normalizeCoverPageData(currentPage, pdfConfig)
   }
 

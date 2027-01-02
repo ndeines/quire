@@ -30,6 +30,7 @@ export default class ServerCommand extends Command {
       [ '-p', '--port <port>', 'port to run the local server on', '8000' ],
       [ '--no-build', 'skip running `quire build` if `_site` does not exist' ],
       [ '--open', 'open the site in your default web browser' ],
+      [ '--no-open', 'do not open the site in your default web browser' ],
       [ '--debug', 'run server with debug output' ],
     ],
   }

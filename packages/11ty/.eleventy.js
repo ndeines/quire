@@ -1,6 +1,7 @@
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import fs from 'fs-extra'
 import path from 'node:path'
+import yaml from 'js-yaml'
 
 /**
  * Eleventy plugins
@@ -64,6 +65,29 @@ const packageJSON = JSON.parse(
 const { error } = chalkFactory('eleventy config')
 
 /**
+ * Recursively list file paths under `dirPath` relative to `dirPath` (POSIX separators).
+ *
+ * @param  {String} dirPath
+ * @param  {String} [prefix='']
+ * @return {Array<String>}
+ */
+function collectFilesRecursive (dirPath, prefix = '') {
+  const results = []
+  if (!fs.existsSync(dirPath)) return results
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+    const full = path.join(dirPath, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue
+      results.push(...collectFilesRecursive(full, rel))
+    } else if (entry.isFile()) {
+      results.push(rel)
+    }
+  }
+  return results
+}
+
+/**
  * Eleventy configuration
  * @see {@link https://www.11ty.dev/docs/config/ Configuring 11ty}
  *
@@ -71,8 +95,10 @@ const { error } = chalkFactory('eleventy config')
  * @return     {Object}  A modified eleventy configuation
  */
 export default async function (eleventyConfig) {
-  const engineRelative = path.relative(process.cwd(), engineDir) || '.'
+  const projectRoot = process.cwd()
+  const engineRelative = path.relative(projectRoot, engineDir) || '.'
   const engineRelativePosix = engineRelative.split(path.sep).join('/')
+  const isDecoupled = engineRelative !== '.'
   const inputDir = process.env.ELEVENTY_INPUT || 'content'
   const outputDir = process.env.ELEVENTY_OUTPUT || '_site'
   const publicDir = process.env.ELEVENTY_ENV === 'production' ? 'public' : false // publicDir should be set explicitly to false in development
@@ -88,6 +114,26 @@ export default async function (eleventyConfig) {
   eleventyConfig.setDataDirectory(dataDir)
   eleventyConfig.setIncludesDirectory(includesDir)
   eleventyConfig.setLayoutsDirectory(layoutsDir)
+
+  // Support upgrade-safe project-root `_layouts/` overrides in decoupled `.quire-engine/` projects
+  const projectLayoutsDir = path.join(projectRoot, '_layouts')
+  if (isDecoupled && fs.existsSync(projectLayoutsDir)) {
+    const resolvedEngineLayoutsDir = path.resolve(projectRoot, inputDir, layoutsDir)
+    for (const relPosix of collectFilesRecursive(projectLayoutsDir)) {
+      const fullPath = path.join(projectLayoutsDir, ...relPosix.split('/'))
+      const targetRelPosix = path.relative(resolvedEngineLayoutsDir, fullPath).split(path.sep).join('/')
+      eleventyConfig.addLayoutAlias(relPosix, targetRelPosix)
+      const withoutExt = relPosix.replace(/\.[^.]+$/, '')
+      if (withoutExt && withoutExt !== relPosix) {
+        eleventyConfig.addLayoutAlias(withoutExt, targetRelPosix)
+      }
+      const withoutEleventyJsExt = relPosix.replace(/\.11ty\.(?:js|cjs|mjs)$/, '')
+      if (withoutEleventyJsExt && withoutEleventyJsExt !== relPosix && withoutEleventyJsExt !== withoutExt) {
+        eleventyConfig.addLayoutAlias(withoutEleventyJsExt, targetRelPosix)
+      }
+    }
+    eleventyConfig.addWatchTarget(projectLayoutsDir)
+  }
 
   /**
    * All of the following template formats support universal shortcodes.
@@ -157,10 +203,19 @@ export default async function (eleventyConfig) {
    * @property {boolean} [dynamicPartials=false]
    * @property {boolean} [strictFilters=false]
    */
-  eleventyConfig.setLiquidOptions({
+  const projectIncludesDir = path.join(projectRoot, '_includes')
+  const liquidOptions = {
     dynamicPartials: true,
     strictFilters: true
-  })
+  }
+  if (isDecoupled && fs.existsSync(projectIncludesDir)) {
+    const engineIncludesDir = path.join(engineDir, '_includes')
+    const resolvedInputDir = path.resolve(projectRoot, inputDir)
+    liquidOptions.root = [projectIncludesDir, engineIncludesDir, resolvedInputDir]
+    liquidOptions.partials = [projectIncludesDir, engineIncludesDir, resolvedInputDir]
+    eleventyConfig.addWatchTarget(projectIncludesDir)
+  }
+  eleventyConfig.setLiquidOptions(liquidOptions)
 
   /**
    * Register a preprocessor to ignore HTML files from the input asset directory.
@@ -261,11 +316,13 @@ export default async function (eleventyConfig) {
   const webcComponentsGlob = engineRelativePosix === '.'
     ? '_includes/components/**/*.webc'
     : `${engineRelativePosix}/_includes/components/**/*.webc`
+  const webcComponents = [webcComponentsGlob]
+  if (isDecoupled && fs.existsSync(path.join(projectRoot, '_includes', 'components'))) {
+    webcComponents.push('_includes/components/**/*.webc')
+  }
+  webcComponents.push('npm:@11ty/eleventy-img/*.webc')
   eleventyConfig.addPlugin(pluginWebc, {
-    components: [
-      webcComponentsGlob,
-      'npm:@11ty/eleventy-img/*.webc'
-    ],
+    components: webcComponents,
     transformData: {},
     useTransform: false
   })
@@ -323,7 +380,7 @@ export default async function (eleventyConfig) {
   eleventyConfig.watchIgnores.add('_temp')
   eleventyConfig.watchIgnores.add('.quire-engine')
 
-  if (engineRelative !== '.') {
+  if (isDecoupled) {
     eleventyConfig.setWatchJavaScriptDependencies(false)
   }
 
@@ -336,7 +393,71 @@ export default async function (eleventyConfig) {
   eleventyConfig.setDataFileBaseName('index')
   eleventyConfig.setDataFileSuffixes(['.data', ''])
 
+  /**
+   * In decoupled `.quire-engine/` projects, allow project-root `content/_computed/`
+   * files to add custom global/computed data without disconnecting the engine's
+   * built-in `.quire-engine/content/_computed/eleventyComputed.js`.
+   */
+  const projectComputedDir = path.resolve(projectRoot, inputDir, '_computed')
+  if (isDecoupled && fs.existsSync(projectComputedDir)) {
+    for (const entry of fs.readdirSync(projectComputedDir, { withFileTypes: true })) {
+      if (!entry.isFile()) continue
+      const fullPath = path.join(projectComputedDir, entry.name)
+      const ext = path.extname(entry.name).toLowerCase()
+      const stem = path.basename(entry.name, ext)
+      if (!stem || stem.startsWith('.')) continue
+
+      if (ext === '.json') {
+        const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'))
+        eleventyConfig.addGlobalData(stem, parsed)
+      } else if (ext === '.yaml' || ext === '.yml') {
+        const parsed = yaml.load(fs.readFileSync(fullPath, 'utf8'))
+        eleventyConfig.addGlobalData(stem, parsed)
+      } else if (ext === '.js' || ext === '.mjs') {
+        const mod = await import(pathToFileURL(fullPath).href)
+        const exported = mod.default
+        if (stem === 'eleventyComputed' && exported && typeof exported === 'object' && !Array.isArray(exported)) {
+          for (const [key, value] of Object.entries(exported)) {
+            eleventyConfig.addGlobalData(`eleventyComputed.${key}`, value)
+          }
+        } else if (exported !== undefined) {
+          eleventyConfig.addGlobalData(stem, exported)
+        }
+      }
+    }
+    eleventyConfig.addWatchTarget(projectComputedDir)
+  }
+
+  /**
+   * Upgrade-safe project-root Eleventy customization hook (`quire.config.js` or `quire.config.mjs`).
+   * Export a default function `(eleventyConfig, context) => { ... }` to register custom
+   * shortcodes, filters, collections, plugins, or transforms without ejecting `.quire-engine/`.
+   */
+  let userReturnConfig = {}
+  for (const configFile of ['quire.config.js', 'quire.config.mjs']) {
+    const userConfigPath = path.join(projectRoot, configFile)
+    if (fs.existsSync(userConfigPath)) {
+      const userConfigModule = await import(pathToFileURL(userConfigPath).href)
+      const userPlugin = userConfigModule.default
+      if (typeof userPlugin === 'function') {
+        const result = await userPlugin(eleventyConfig, {
+          engineDir,
+          globalData,
+          inputDir,
+          isDecoupled,
+          outputDir,
+          projectRoot
+        })
+        if (result && typeof result === 'object') {
+          userReturnConfig = result
+        }
+      }
+      eleventyConfig.addWatchTarget(userConfigPath)
+      break
+    }
+  }
+
   const { pathname } = globalData.publication
 
-  return { pathPrefix: pathname }
+  return { pathPrefix: pathname, ...userReturnConfig }
 }

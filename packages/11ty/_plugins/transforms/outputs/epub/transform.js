@@ -103,19 +103,36 @@ export default function (eleventyConfig, collections, content, returnTransformed
   const title = removeHTML(pageTitle(page.data))
   const body = document.createElement('body')
 
+  body.innerHTML = mainElement.innerHTML
+  body.setAttribute('id', mainElement.dataset.pageId)
+
   /**
-   * Add SVGs to body
-  */
+   * Append SVG `<symbol>` definitions AFTER setting `body.innerHTML`
+   * so `<use xlink:href="#cc">` and icon sprites remain intact in EPUB readers.
+   */
   const svgSymbolElements = document.querySelectorAll('body > svg')
   const svgsOnPage = mainElement.querySelectorAll('svg')
   if (Array.from(svgsOnPage).length) {
     Array.from(svgSymbolElements).forEach((svgSymbolElement) => {
-      body.appendChild(svgSymbolElement)
+      body.appendChild(svgSymbolElement.cloneNode(true))
     })
   }
 
-  body.innerHTML = mainElement.innerHTML
-  body.setAttribute('id', mainElement.dataset.pageId)
+  /**
+   * Remove web-only `<style>` and `<script>` tags inside `<body>` and normalize custom
+   * WebC tags (`<objects-catalog>`) to standard `<div>` elements for EPUBCheck 3.x validity.
+   */
+  body.querySelectorAll('style, script').forEach((el) => el.remove())
+  body.querySelectorAll('objects-catalog').forEach((customEl) => {
+    const wrapper = document.createElement('div')
+    wrapper.className = customEl.getAttribute('class')
+      ? `objects-catalog ${customEl.getAttribute('class')}`
+      : 'objects-catalog'
+    while (customEl.firstChild) {
+      wrapper.appendChild(customEl.firstChild)
+    }
+    customEl.replaceWith(wrapper)
+  })
 
   /**
    * Remove elements excluded from this output type
