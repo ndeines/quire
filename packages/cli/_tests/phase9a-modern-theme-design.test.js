@@ -33,6 +33,7 @@ test('Phase 9A: MODERN_CSS fixes skip-link, cover hero layering, SVG sizing, gho
   t.true(MODERN_CSS.includes('.quire-entry__tombstone th {'))
   t.true(MODERN_CSS.includes('.q-lightbox-ui__fullscreen-button'))
   t.true(MODERN_CSS.includes('.canvaspanel-ui__zoom-button--in::before'))
+  t.true(MODERN_CSS.includes('q-lightbox .q-lightbox-slides__element canvas-panel,'))
 
   // C7: Menu close button, active page indicator, and real search input selector
   t.true(MODERN_CSS.includes('.quire-menu__close {'))
