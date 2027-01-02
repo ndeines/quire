@@ -36,7 +36,7 @@ export default function (eleventyConfig) {
         id="site-menu__inner"
       >
         <div class="quire-menu__close-wrap" data-outputs-exclude="epub,pdf">
-          <style>:where(.quire-menu__close-wrap){display:flex;justify-content:flex-end;margin-bottom:.25rem}:where(.quire-menu__close){background:transparent;border:0;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:.35rem;border-radius:4px}:where(.quire-menu__close svg){width:1.15rem;height:1.15rem;fill:currentColor}</style>
+          <style>@layer quire-fallback{:where(.quire-menu__close-wrap){display:flex;justify-content:flex-end;margin-bottom:.25rem}:where(.quire-menu__close){background:transparent;border:0;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:.35rem;border-radius:4px}:where(.quire-menu__close svg){width:1.15rem;height:1.15rem;fill:currentColor}}</style>
           <button
             type="button"
             class="quire-menu__close"

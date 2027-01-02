@@ -84,8 +84,10 @@ const goToFigureState = function ({
   // Do nothing if the passed figureId isn't on this page
   if (!figure && !figureSlide) return
 
-  const lightbox = figureSlide.closest('q-lightbox')
-  lightbox.currentId = figureId
+  const lightbox = figureSlide ? figureSlide.closest('q-lightbox') : null
+  if (lightbox) {
+    lightbox.currentId = figureId
+  }
 
   // Done if there's no service to annotate / target
   if (!serviceId) return
@@ -154,16 +156,17 @@ const goToFigureState = function ({
 const handleSelect = (element) => {
   const elementId = element.getAttribute('id')
   const serviceId = getServiceId(element.closest('.q-figure, .q-lightbox-slides__slide'))
-  const inLightbox = document.querySelector('q-lightbox').contains(element)
+  const lightboxEl = document.querySelector('q-lightbox')
+  const inLightbox = Boolean(lightboxEl && lightboxEl.contains(element))
   const annotation = annotationData(element)
   const { checked, input, type } = annotation
   /**
    * Two-way data binding for annotaion UI inputs in lightbox and inline
    */
-  if (inLightbox) {
+  if (inLightbox && elementId && elementId.includes('lightbox-')) {
     const inlineInput = document.querySelector(`#${elementId.split('lightbox-')[1]}`)
     if (inlineInput) inlineInput.checked = element.checked
-  } else {
+  } else if (elementId) {
     const lightboxInput = document.querySelector(`#${['lightbox', elementId].join('-')}`)
     if (lightboxInput) lightboxInput.checked = element.checked
   }
@@ -172,11 +175,11 @@ const handleSelect = (element) => {
    */
   if (input === 'checkbox' && type === 'choice') {
     const form = element.closest('form')
-    const checkedInputs = form.querySelectorAll('.annotations-ui__input[checked]')
+    const checkedInputs = form ? form.querySelectorAll('.annotations-ui__input[checked]') : []
     if (!checked && checkedInputs.length === 1) {
       checkedInputs[0].setAttribute('disabled', true)
     }
-    if (checked) {
+    if (checked && form) {
       const disabledInput = form.querySelector('[disabled]')
       if (disabledInput) {
         disabledInput.removeAttribute('disabled')
@@ -186,7 +189,9 @@ const handleSelect = (element) => {
   /**
    * Update figure state
    */
-  update(serviceId, { annotations: [annotation] })
+  if (serviceId) {
+    update(serviceId, { annotations: [annotation] })
+  }
 }
 
 /**
@@ -201,7 +206,9 @@ const selectAnnotation = (canvasPanel, annotation) => {
    */
   switch (type) {
     case 'annotation':
-      canvasPanel.applyStyles(id, { opacity: Number(!!checked) })
+      if (typeof canvasPanel.applyStyles === 'function') {
+        canvasPanel.applyStyles(id, { opacity: Number(!!checked) })
+      }
       break
     case 'choice':
       /**
@@ -212,7 +219,7 @@ const selectAnnotation = (canvasPanel, annotation) => {
        */
       poll({
         callback: () => selectChoice(canvasPanel, annotation),
-        validate: () => !!canvasPanel.makeChoice
+        validate: () => typeof canvasPanel.makeChoice === 'function'
       })
       break
     default:
@@ -227,10 +234,12 @@ const selectChoice = (canvasPanel, annotation) => {
    * when updating choice and region at the same time
    */
   canvasPanel.setAttribute('choice-id', id)
-  canvasPanel.makeChoice(id, {
-    deselect: !checked,
-    deselectOthers: input === 'radio'
-  })
+  if (typeof canvasPanel.makeChoice === 'function') {
+    canvasPanel.makeChoice(id, {
+      deselect: !checked,
+      deselectOthers: input === 'radio'
+    })
+  }
 }
 
 /**
@@ -241,10 +250,16 @@ const setupZoomHandlers = () => {
   for (const canvasPanel of canvasPanels) {
     const zoomIn = canvasPanel.querySelector('[data-lightbox-zoomin]')
     const zoomOut = canvasPanel.querySelector('[data-lightbox-zoomout]')
+    if (!zoomIn || !zoomOut) continue
 
-    zoomIn.addEventListener('click', () => canvasPanel.zoomIn())
-    zoomOut.addEventListener('click', () => canvasPanel.zoomOut())
+    zoomIn.addEventListener('click', () => {
+      if (typeof canvasPanel.zoomIn === 'function') canvasPanel.zoomIn()
+    })
+    zoomOut.addEventListener('click', () => {
+      if (typeof canvasPanel.zoomOut === 'function') canvasPanel.zoomOut()
+    })
     canvasPanel.addEventListener('zoom', ({ detail }) => {
+      if (!detail) return
       zoomIn.toggleAttribute('disabled', !detail.canZoomIn)
       zoomOut.toggleAttribute('disabled', !detail.canZoomOut)
     })
@@ -261,7 +276,7 @@ const setUpUIEventHandlers = () => {
   const refs = document.querySelectorAll('.ref')
   for (const ref of refs) {
     let annotationIds = ref.getAttribute('data-annotation-ids')
-    annotationIds = annotationIds.length ? annotationIds.split(',') : undefined
+    annotationIds = annotationIds && annotationIds.length ? annotationIds.split(',') : undefined
     const figureId = ref.getAttribute('data-figure-id')
     const sequence = {
       index: parseInt(ref.getAttribute('data-sequence-index')),
@@ -284,7 +299,7 @@ const setUpUIEventHandlers = () => {
         })
       intersectionObserverFactory(ref, callback)
     } else {
-      ref.addEventListener('click', ({ target }) =>
+      ref.addEventListener('click', () =>
         goToFigureState({ annotationIds, figureId, region, sequence })
       )
     }
@@ -337,19 +352,20 @@ const update = (id, data) => {
     }
 
     if (region && !isImageSequence) {
-      const target =
-        region && region !== 'reset' ? getTarget(region) : getTarget(element.getAttribute('region'))
-
-      const transition = {
-        easing: element.easingFunctions().easeOutExpo,
-        duration: 2000
+      const regionStr = region !== 'reset' ? region : element.getAttribute('region')
+      if (regionStr && typeof element.transition === 'function' && typeof element.easingFunctions === 'function') {
+        const target = getTarget(regionStr)
+        const transition = {
+          easing: element.easingFunctions().easeOutExpo,
+          duration: 2000
+        }
+        const regionTransition = () => {
+          element.transition((tm) => {
+            tm.goToRegion(target, { transition })
+          })
+        }
+        setTimeout(regionTransition, 500)
       }
-      const regionTransition = () => {
-        element.transition((tm) => {
-          tm.goToRegion(target, { transition })
-        })
-      }
-      setTimeout(regionTransition(), 500)
     }
 
     if (Array.isArray(annotations)) {

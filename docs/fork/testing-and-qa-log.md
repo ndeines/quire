@@ -113,6 +113,19 @@ Every phase on `ndeines/quire` requires:
 | 5 | **Legacy Sass Regression** | Monograph build WITHOUT `--modern-css` | **PASS** | `quire build` exit `0`, zero Sass errors (`308.21 KB`), `<main id="main"` & `.quire-menu__close` intact |
 | 6 | **Hygiene** | Temp workspace cleanup & `git status` | **PASS** | Temporary QA directories removed; clean branch state |
 
+### Phase 10 (Option 1 Canvas Panel Containment + Wave 2 Polish) QA Session (PR #13 — 6 / 6 PASS, 0 FAIL)
+*Branch: `phase-10-canvas-panel-option1`*
+
+| # | Area | Check | Verdict | Exact Evidence & Metrics |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | **CI & Audit** | Root `npm run lint`, `npm run test:unit`, `npm audit --audit-level=high` | **PASS** | `0` lint errors; **152/152 tests passing** (**79** CLI AVA + **62** 11ty AVA + **11** IIIF manifest); `0` vulnerabilities |
+| 2 | **Conditional JS (Monograph)** | Pure-text `--modern-css` monograph client JS footprint | **PASS** | `quire build` exit `0`; `_site/index.html` & interior pages load **only `61,142 B`** (`20.70 KB` gzip) — **`-561.7 KB` (`-90.2%`)** vs. `622.8 KB`; `0` `canvas-panel` chunks emitted |
+| 3 | **Mixed IIIF Catalogue & Atlas Hit-Testing** | Selective loading, dark-mode amber CTA, Atlas `z-index: 20` zoom hit-test, mobile `4:3` `<canvas-panel>`, menu border & `aria-current`, print muted/border reset | **PASS** | Non-IIIF cover/grid = `61.1 KB` JS; zoomable `/catalogue/1/` loads `canvas-panel` (`622.8 KB`); `.object-filters__button--primary` renders `rgb(17, 17, 17)` on `#e2a45b` (`~9.1:1` AAA); `.object-card__image img` `object-fit: contain`; `.canvaspanel-ui__zoom-button--in` hit-tested via `elementFromPoint` on BOTH `1440×900` & `390×844` (`zIndex: "20"`, `--atlas-z-index: "0"`); mobile `<canvas-panel>` `aspect-ratio: 4 / 3` (`347.5×260.6px`), `0px` overflow; `.quire-menu__close` `borderTopWidth: "1px"`, `aria-current="page"` set, `0` positive `tabindex`; `pdf.css` resets `--quire-muted-color: #444444; --quire-border-color: #cccccc;` |
+| 4 | **EPUB Night Mode** | `quire epub` foreground inheritance | **PASS** | Exit `0`; `ops/_assets/epub.css` omits hardcoded `color: #1a1a1a` on `body` (and uses `opacity: 0.78` on `figcaption`) |
+| 5 | **Legacy Bulma/Sass Regression** | `demo` build WITHOUT `--modern-css` | **PASS** | Exit `0`, `0` Sass errors; selective loading works in legacy too (`/about/`, `/catalogue/` = `61.1 KB` JS; `/catalogue/1/` = `622.8 KB` JS, `0` runtime errors) |
+| 6 | **Hygiene** | Temp workspace cleanup & `git status` | **PASS** | All `/tmp/qa-phase10-*` removed; clean branch state |
+
+
 
 
 

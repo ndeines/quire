@@ -88,7 +88,7 @@ export default function (eleventyConfig) {
                 <use xlink:href="#left-arrow-icon"></use>
               </switch>
             </svg>
-            ${navBarLabel({ label, short_title, title })}
+            <span class="quire-navbar-page-controls__label">${navBarLabel({ label, short_title, title })}</span>
           </a>
         </li>
       `
@@ -120,7 +120,7 @@ export default function (eleventyConfig) {
         <li class="quire-navbar-page-controls__item quire-next-page">
           <a href="${url}" rel='next'>
             <span class="visually-hidden">Next Page: </span>
-            ${navBarLabel({ label, short_title, title })}
+            <span class="quire-navbar-page-controls__label">${navBarLabel({ label, short_title, title })}</span>
             <svg data-outputs-exclude="epub,pdf">
               <switch>
                 <use xlink:href="#right-arrow-icon"></use>
@@ -133,7 +133,7 @@ export default function (eleventyConfig) {
 
     return html`
       <div class="quire-navbar">
-        <a href="#main" class="quire-navbar-skip-link" tabindex="1">
+        <a href="#main" class="quire-navbar-skip-link">
           Skip to Main Content
         </a>
         <nav class="quire-navbar-controls">
@@ -155,7 +155,6 @@ export default function (eleventyConfig) {
               onclick="toggleMenu()"
               aria-expanded="false"
               aria-controls="site-menu"
-              tabindex="2"
             >
               <svg data-outputs-exclude="epub,pdf">
                 <switch>

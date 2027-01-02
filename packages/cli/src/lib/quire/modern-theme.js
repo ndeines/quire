@@ -11,10 +11,13 @@ export const MODERN_CSS = `/* ==================================================
    always win regardless of Vite stylesheet injection order.
    ========================================================================== */
 
+@layer quire-fallback, quire-base;
+
 @layer quire-base {
   :root {
     --gap: 8px;
     --quire-accent-color: #8c2d19;
+    --quire-accent-contrast-color: #ffffff;
     --quire-background-color: #ffffff;
     --quire-secondary-background-color: #f6f4f0;
     --quire-text-color: #202124;
@@ -157,7 +160,7 @@ export const MODERN_CSS = `/* ==================================================
     clip: auto;
     white-space: normal;
     background-color: var(--quire-accent-color);
-    color: #ffffff;
+    color: var(--quire-accent-contrast-color, #ffffff);
     border-radius: 4px;
     font-weight: 600;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
@@ -230,8 +233,13 @@ export const MODERN_CSS = `/* ==================================================
     min-width: 0;
     max-width: 100%;
     white-space: nowrap;
+  }
+
+  .quire-navbar-page-controls__label {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .quire-navbar-button {
@@ -306,7 +314,7 @@ export const MODERN_CSS = `/* ==================================================
 
   .quire__secondary.is-expanded {
     transform: translateX(0);
-    box-shadow: -10px 0 36px rgba(0, 0, 0, 0.45);
+    box-shadow: -10px 0 36px rgba(0, 0, 0, 0.45), 0 0 0 100vmax rgba(0, 0, 0, 0.36);
   }
 
   .quire-menu__close-wrap {
@@ -807,12 +815,16 @@ export const MODERN_CSS = `/* ==================================================
   }
 
   .quire-contents-list.list .page-item > a,
+  .quire-contents-list.list .section-item > a,
   .quire-contents-list.abstract .page-item > a,
-  .quire-contents-list.brief .page-item > a {
+  .quire-contents-list.abstract .section-item > a,
+  .quire-contents-list.brief .page-item > a,
+  .quire-contents-list.brief .section-item > a {
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 0.35rem;
     padding: 0.75rem 0.25rem;
     border-bottom: 1px solid var(--quire-border-color);
     text-decoration: none;
@@ -821,8 +833,11 @@ export const MODERN_CSS = `/* ==================================================
   }
 
   .quire-contents-list.list .page-item > a:hover,
+  .quire-contents-list.list .section-item > a:hover,
   .quire-contents-list.abstract .page-item > a:hover,
-  .quire-contents-list.brief .page-item > a:hover {
+  .quire-contents-list.abstract .section-item > a:hover,
+  .quire-contents-list.brief .page-item > a:hover,
+  .quire-contents-list.brief .section-item > a:hover {
     color: var(--quire-accent-color);
     opacity: 1;
   }
@@ -832,7 +847,8 @@ export const MODERN_CSS = `/* ==================================================
     align-items: center;
     color: var(--quire-accent-color);
     flex-shrink: 0;
-    margin-left: 0.35rem;
+    margin-left: auto;
+    padding-left: 0.75rem;
   }
 
   .quire-contents-list .contributor {
@@ -986,6 +1002,10 @@ export const MODERN_CSS = `/* ==================================================
     vertical-align: top;
   }
 
+  .quire-entry__content {
+    background-color: var(--quire-background-color);
+  }
+
   .quire-entry__content .quire-page__content {
     padding: 1.75rem 1.5rem 2.5rem;
   }
@@ -1050,6 +1070,9 @@ export const MODERN_CSS = `/* ==================================================
     display: block;
     width: 100%;
     position: relative;
+    --atlas-z-index: 0;
+    --atlas-container-width: 100%;
+    --atlas-container-height: 100%;
   }
 
   q-lightbox .q-lightbox-slides__slide {
@@ -1091,8 +1114,9 @@ export const MODERN_CSS = `/* ==================================================
   @media (max-width: 640px) {
     q-lightbox .q-lightbox-slides__element canvas-panel,
     q-lightbox .q-lightbox-slides__element image-service {
-      min-height: 280px;
-      height: min(48vh, 360px);
+      aspect-ratio: 4 / 3;
+      height: auto;
+      min-height: 240px;
     }
   }
 
@@ -1137,14 +1161,19 @@ export const MODERN_CSS = `/* ==================================================
     justify-content: center;
     font-size: 1rem;
     line-height: 1;
-    transition: border-color 0.15s ease, color 0.15s ease;
+    transition: border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
   }
 
   .q-lightbox-ui__fullscreen-button:hover,
   .q-lightbox-ui__navigation-button:hover,
-  .canvaspanel-ui__zoom-button:hover {
+  .canvaspanel-ui__zoom-button:hover:not(:disabled) {
     border-color: var(--quire-accent-color);
     color: var(--quire-accent-color);
+  }
+
+  .canvaspanel-ui__zoom-button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
 
   .q-lightbox-ui__fullscreen-button::before {
@@ -1167,7 +1196,7 @@ export const MODERN_CSS = `/* ==================================================
     position: absolute;
     top: 0.65rem;
     right: 0.65rem;
-    z-index: 5;
+    z-index: 20;
   }
 
   .canvaspanel-ui__zoom-button--in::before {
@@ -1347,7 +1376,6 @@ body {
   font-family: Georgia, "Times New Roman", serif;
   line-height: 1.55;
   margin: 1em;
-  color: #1a1a1a;
 }
 
 h1, h2, h3, h4 {
@@ -1380,7 +1408,7 @@ figure {
 figcaption {
   font-size: 0.88em;
   margin-top: 0.4em;
-  color: #4a4a4a;
+  opacity: 0.78;
 }
 
 blockquote {

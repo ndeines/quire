@@ -173,6 +173,10 @@ export function buildThemeCss (theme, { forPrint = false, includeFontImport = fa
 
   if (accent) {
     rootVars.push(`--quire-accent-color: ${accent};`)
+    const accentLumForUi = hexRelativeLuminance(accent)
+    if (accentLumForUi !== null) {
+      rootVars.push(`--quire-accent-contrast-color: ${accentLumForUi > 0.35 ? '#111111' : '#ffffff'};`)
+    }
     rules.push(
       `@media screen { .quire .quire-page__content a, .quire .quire-page__content .content a, .quire a.quire-link { color: ${accent}; } }`,
       `.quire .quire-progress-bar div { background-color: ${accent}; }`
@@ -363,6 +367,9 @@ export function buildThemeCss (theme, { forPrint = false, includeFontImport = fa
     printBlocks.push(`h1, h2, h3, h4, h5, h6, .quire-page__header .title, .quire-cover__hero .title { font-family: ${headingFont}; }`)
   }
   if (printTextColor) {
+    if (!explicitPrintText && textLum !== null && textLum > 0.4) {
+      printBlocks.push(':root { --quire-muted-color: #444444; --quire-border-color: #cccccc; }')
+    }
     printBlocks.push(`body, .quire-page, .quire-page:not(.quire-cover) h1, .quire-page:not(.quire-cover) h2, .quire-page:not(.quire-cover) h3, .quire-page:not(.quire-cover) h4, .quire-page:not(.quire-cover) h5, .quire-page:not(.quire-cover) h6 { color: ${printTextColor}; }`)
   }
   if (printAccentColor) {

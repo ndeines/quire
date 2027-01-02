@@ -225,7 +225,7 @@ const getFilters = (filterOrder, objects) => {
 .object-filters__button.object-filters__button--active {
   background: var(--quire-accent-color, rgb(51, 51, 51));
   border-color: var(--quire-accent-color, rgb(51, 51, 51));
-  color: #ffffff;
+  color: var(--quire-accent-contrast-color, #ffffff);
 }
 
 .object-filters__button--primary:hover {
