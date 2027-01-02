@@ -107,18 +107,6 @@ export default function (eleventyConfig, collections, content, returnTransformed
   body.setAttribute('id', mainElement.dataset.pageId)
 
   /**
-   * Append SVG `<symbol>` definitions AFTER setting `body.innerHTML`
-   * so `<use xlink:href="#cc">` and icon sprites remain intact in EPUB readers.
-   */
-  const svgSymbolElements = document.querySelectorAll('body > svg')
-  const svgsOnPage = mainElement.querySelectorAll('svg')
-  if (Array.from(svgsOnPage).length) {
-    Array.from(svgSymbolElements).forEach((svgSymbolElement) => {
-      body.appendChild(svgSymbolElement.cloneNode(true))
-    })
-  }
-
-  /**
    * Remove web-only `<style>` and `<script>` tags inside `<body>` and normalize custom
    * WebC tags (`<objects-catalog>`) to standard `<div>` elements for EPUBCheck 3.x validity.
    */
@@ -135,19 +123,40 @@ export default function (eleventyConfig, collections, content, returnTransformed
   })
 
   /**
-   * Remove elements excluded from this output type
+   * Remove elements excluded from this output type BEFORE checking for remaining SVGs
+   * so web-only icons do not trigger dead `<symbol>` cloning or false `properties="svg"`.
    */
   filterOutputs(body, 'epub')
+
+  /**
+   * Append SVG `<symbol>` definitions only when EPUB-visible SVGs remain in `body`.
+   */
+  const svgSymbolElements = document.querySelectorAll('body > svg')
+  const svgsOnPage = body.querySelectorAll('svg')
+  if (Array.from(svgsOnPage).length) {
+    Array.from(svgSymbolElements).forEach((svgSymbolElement) => {
+      body.appendChild(svgSymbolElement.cloneNode(true))
+    })
+  }
 
   getAssets(body)
 
   /**
-   * Add epub-specific attributes to TOC element
+   * Add epub-specific attributes to TOC element and normalize block-level descendants
+   * inside `<a>` (e.g. `presentation: grid` cards) to phrasing `<span>` for EPUBCheck RSC-005.
    */
   const tableOfContents = body.querySelector('.table-of-contents')
   if (tableOfContents) {
     tableOfContents.setAttribute('role', 'doc-toc')
     tableOfContents.setAttribute('epub:type', 'toc')
+    tableOfContents.querySelectorAll('a div, a p, a figure, a section').forEach((blockEl) => {
+      const span = document.createElement('span')
+      if (blockEl.className) span.className = blockEl.className
+      while (blockEl.firstChild) {
+        span.appendChild(blockEl.firstChild)
+      }
+      blockEl.replaceWith(span)
+    })
   }
 
   /**

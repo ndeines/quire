@@ -113,11 +113,11 @@ export default class DeployCommand extends Command {
 
     if (doGithubPages) {
       lines.push('')
-      lines.push(chalk.bold('Next steps for GitHub Pages (no git subtree needed):'))
-      lines.push('  1. Set "url:" in content/_data/publication.yaml to your site URL (e.g. https://<user>.github.io/<repo>/).')
-      lines.push(`  2. Commit and push these files to GitHub on branch "${branch}".`)
-      lines.push('  3. Open your repository -> Settings -> Pages -> Source: "GitHub Actions".')
-      lines.push(`  4. Every push to "${branch}" will automatically validate, build, and publish your book.`)
+      lines.push(chalk.bold('Next steps for GitHub Pages (zero-config subpath URLs, no git subtree):'))
+      lines.push(`  1. Commit and push these files to GitHub on branch "${branch}".`)
+      lines.push('  2. Open your repository -> Settings -> Pages -> Source: "GitHub Actions".')
+      lines.push(`  3. Every push to "${branch}" builds with your pinned Quire engine and automatically sets the GitHub Pages URL.`)
+      lines.push('  4. Optional: set "url:" in content/_data/publication.yaml only if you use a custom domain.')
     }
 
     if (doDevcontainer) {

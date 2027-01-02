@@ -103,8 +103,8 @@ export default class Transformer {
     const service = sharp(inputSource)
     service.crop = function (region) {
       if (!region) return this
-      const [top, left, width, height] = region.split(',').map((item) => parseFloat(item.trim()))
-      service.extract({ top, left, width, height })
+      const [left, top, width, height] = region.split(',').map((item) => Math.round(parseFloat(item.trim())))
+      service.extract({ left, top, width, height })
       return this
     }
     return service

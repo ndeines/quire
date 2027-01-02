@@ -79,38 +79,37 @@ describe('validating manifests via deepStrictEqual', () => {
   })
 })
 
-/* Skipping all ajv validation tests. The IIIF 3.0 schema is not ready for prime-time */
-describe('validating manifests via ajv', { skip: true }, () => {
-  const ajv = new Ajv({ allErrors: true })
+describe('validating manifests via ajv', () => {
+  const ajv = new Ajv({ allErrors: true, strict: false })
   const validate = ajv.compile(manifestSchema)
 
-  test('figure with checkbox annotations creates a valid manifest', { skip: true }, async () => {
+  test('figure with checkbox annotations creates a valid manifest', async () => {
     const { manifestJson } = await createManifestFromFigureFixture('annotationsCheckbox')
-    assert.equal(validate(manifestJson), true)
+    assert.equal(validate(manifestJson), true, JSON.stringify(validate.errors))
   })
 
-  test('figure with radio annotations creates a valid manifest', { skip: true }, async () => {
+  test('figure with radio annotations creates a valid manifest', async () => {
     const { manifestJson } = await createManifestFromFigureFixture('annotationsRadio')
-    assert.equal(validate(manifestJson), true)
+    assert.equal(validate(manifestJson), true, JSON.stringify(validate.errors))
   })
 
-  test('sequence figure creates a valid manifest', { skip: true }, async () => {
+  test('sequence figure creates a valid manifest', async () => {
     const { manifestJson } = await createManifestFromFigureFixture('sequence')
-    assert.equal(validate(manifestJson), true)
+    assert.equal(validate(manifestJson), true, JSON.stringify(validate.errors))
   })
 
-  test('sequence figure with annotations creates a valid manifest', { skip: true }, async () => {
+  test('sequence figure with annotations creates a valid manifest', async () => {
     const { manifestJson } = await createManifestFromFigureFixture('sequenceWithAnnotations')
-    assert.equal(validate(manifestJson), true)
+    assert.equal(validate(manifestJson), true, JSON.stringify(validate.errors))
   })
 
-  test('zoomable figure creates a valid manifest', { skip: true }, async () => {
+  test('zoomable figure creates a valid manifest', async () => {
     const { manifestJson } = await createManifestFromFigureFixture('zoomable')
-    assert.equal(validate(manifestJson), true)
+    assert.equal(validate(manifestJson), true, JSON.stringify(validate.errors))
   })
 
-  test('zoomable sequence figure creates a valid manifest', { skip: true }, async () => {
+  test('zoomable sequence figure creates a valid manifest', async () => {
     const { manifestJson } = await createManifestFromFigureFixture('zoomableSequence')
-    assert.equal(validate(manifestJson), true)
+    assert.equal(validate(manifestJson), true, JSON.stringify(validate.errors))
   })
 })

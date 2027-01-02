@@ -26,12 +26,22 @@ export const validateUserConfig = (type, data, schemas = { config: configSchema 
         throw new Error('publication.yaml is empty or invalid.')
       }
       try {
-        const { url } = data
+        const envUrl = process.env.QUIRE_PUBLICATION_URL && process.env.QUIRE_PUBLICATION_URL.trim()
+        const url = envUrl || data.url
         if (typeof url !== 'string' || !url.trim()) {
           throw new Error('Missing publication url')
         }
         data.url = url.endsWith('/') ? url : url + '/'
-        data.pathname = new URL(data.url).pathname
+        const parsedUrl = new URL(data.url)
+        const envPathPrefix = process.env.QUIRE_PATH_PREFIX && process.env.QUIRE_PATH_PREFIX.trim()
+        if (envPathPrefix) {
+          const normalizedPrefix = `/${envPathPrefix.replace(/^\/+|\/+$/g, '')}/`.replace(/^\/\/+$/, '/')
+          data.pathname = normalizedPrefix
+          parsedUrl.pathname = normalizedPrefix
+          data.url = parsedUrl.href
+        } else {
+          data.pathname = parsedUrl.pathname
+        }
       } catch (error) {
         const message = `publication.yaml url property must be a valid url. Current url value: "${data.url}"`
         console.error(message)

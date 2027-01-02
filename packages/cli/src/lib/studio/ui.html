@@ -1104,8 +1104,8 @@
           body: JSON.stringify({
             originalId: originalId || undefined,
             id: $('ref-id').value,
-            short: $('ref-short').value || undefined,
-            sort_as: $('ref-sort-as').value || undefined,
+            short: originalId ? $('ref-short').value : ($('ref-short').value || undefined),
+            sort_as: originalId ? $('ref-sort-as').value : ($('ref-sort-as').value || undefined),
             full: $('ref-full').value
           })
         })

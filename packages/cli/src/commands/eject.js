@@ -111,6 +111,31 @@ export function ejectProject(projectRoot, { dryRun = false, force = false } = {}
             fs.moveSync(engineComputedDir, destComputedDir)
           }
         } else {
+          // If both engine and project define `eleventyComputed.js`, merge them via a wrapper
+          // (unless `--force`) so engine computed properties (`order`, `canonicalURL`, `pageData`) stay intact.
+          const engineComputedFile = path.join(engineComputedDir, 'eleventyComputed.js')
+          const projectComputedFile = path.join(destComputedDir, 'eleventyComputed.js')
+          if (!force && fs.existsSync(engineComputedFile) && fs.existsSync(projectComputedFile)) {
+            report.preservedOverrides.push('content/_computed/eleventyComputed.js (merged with engine defaults)')
+            if (!dryRun) {
+              fs.moveSync(projectComputedFile, path.join(destComputedDir, 'eleventyComputed.custom.js'), { overwrite: true })
+              fs.moveSync(engineComputedFile, path.join(destComputedDir, 'eleventyComputed.engine.js'), { overwrite: true })
+              fs.writeFileSync(
+                projectComputedFile,
+                [
+                  'import engineComputed from \'./eleventyComputed.engine.js\'',
+                  'import customComputed from \'./eleventyComputed.custom.js\'',
+                  '',
+                  'export default {',
+                  '  ...engineComputed,',
+                  '  ...customComputed,',
+                  '}',
+                  '',
+                ].join('\n'),
+                'utf8'
+              )
+            }
+          }
           mergeDirectory(engineComputedDir, destComputedDir, 'content/_computed', { dryRun, force }, report)
         }
       }

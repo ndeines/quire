@@ -56,6 +56,23 @@ export function buildGitHubActionsWorkflow({
       '          fi'
     ].join('\n')
 
+  const buildCommand = decoupled
+    ? 'node .quire-engine/node_modules/@11ty/eleventy/cmd.cjs --config=.quire-engine/.eleventy.js --input=content --output=_site'
+    : 'node node_modules/@11ty/eleventy/cmd.cjs --config=.eleventy.js --input=content --output=_site'
+
+  const buildEnv = decoupled
+    ? [
+      '          ELEVENTY_ENV: production',
+      '          ELEVENTY_DATA: ../.quire-engine/content/_computed',
+      '          ELEVENTY_INCLUDES: ../.quire-engine/_includes',
+      '          ELEVENTY_LAYOUTS: ../.quire-engine/_layouts',
+      '          QUIRE_PUBLICATION_URL: ${{ inputs.site_url || steps.pages.outputs.base_url }}',
+    ].join('\n')
+    : [
+      '          ELEVENTY_ENV: production',
+      '          QUIRE_PUBLICATION_URL: ${{ inputs.site_url || steps.pages.outputs.base_url }}',
+    ].join('\n')
+
   return [
     'name: Publish Quire Site to GitHub Pages',
     '',
@@ -63,6 +80,11 @@ export function buildGitHubActionsWorkflow({
     '  push:',
     `    branches: ["${branch}"]`,
     '  workflow_dispatch:',
+    '    inputs:',
+    '      site_url:',
+    '        description: "Optional override for publication base URL (defaults to GitHub Pages URL)"',
+    '        required: false',
+    '        type: string',
     '',
     'permissions:',
     '  contents: read',
@@ -86,18 +108,17 @@ export function buildGitHubActionsWorkflow({
     `          node-version: "${nodeVersion}"`,
     '',
     '      - name: Configure GitHub Pages',
+    '        id: pages',
     '        uses: actions/configure-pages@v5',
     '',
     installStep,
     '',
-    '      - name: Install Quire CLI (user-local)',
-    '        run: npm install --global @thegetty/quire-cli',
-    '',
-    '      - name: Validate publication YAML and frontmatter',
-    '        run: quire validate',
-    '',
-    '      - name: Build Quire site',
-    '        run: quire build',
+    '      - name: Build Quire site with pinned engine',
+    '        env:',
+    buildEnv,
+    '        run: |',
+    `          ${buildCommand}`,
+    '          touch _site/.nojekyll',
     '',
     '      - name: Upload built site artifact',
     '        uses: actions/upload-pages-artifact@v3',
@@ -120,6 +141,7 @@ export function buildGitHubActionsWorkflow({
 
 /**
  * Generate a `netlify.toml` configuration supporting both `.quire-engine/` and legacy root projects.
+ * Builds directly with the project's pinned Eleventy engine so CI never depends on an upstream CLI release.
  *
  * @param  {Object} [options]
  * @param  {Boolean} [options.decoupled=true]
@@ -128,8 +150,8 @@ export function buildGitHubActionsWorkflow({
  */
 export function buildNetlifyConfig({ decoupled = true, nodeVersion = '22' } = {}) {
   const buildCommand = decoupled
-    ? 'npm install --prefix .quire-engine && npx --yes @thegetty/quire-cli build'
-    : 'npm install && npx --yes @thegetty/quire-cli build'
+    ? 'npm install --prefix .quire-engine && ELEVENTY_ENV=production ELEVENTY_DATA=../.quire-engine/content/_computed ELEVENTY_INCLUDES=../.quire-engine/_includes ELEVENTY_LAYOUTS=../.quire-engine/_layouts QUIRE_PUBLICATION_URL="${DEPLOY_PRIME_URL:-$URL}" node .quire-engine/node_modules/@11ty/eleventy/cmd.cjs --config=.quire-engine/.eleventy.js --input=content --output=_site'
+    : 'npm install && ELEVENTY_ENV=production QUIRE_PUBLICATION_URL="${DEPLOY_PRIME_URL:-$URL}" node node_modules/@11ty/eleventy/cmd.cjs --config=.eleventy.js --input=content --output=_site'
 
   return [
     '# Netlify configuration for Quire publication',
@@ -162,8 +184,8 @@ const QUIRE_YAML_SCHEMAS = {
 
 export function buildDevcontainerConfig({ decoupled = true } = {}) {
   const postCreateCommand = decoupled
-    ? 'npm install --global @thegetty/quire-cli && npm install --prefix .quire-engine && npx puppeteer browsers install chrome || true'
-    : 'npm install --global @thegetty/quire-cli && npm install && npx puppeteer browsers install chrome || true'
+    ? 'npm install --prefix .quire-engine && npx --yes puppeteer browsers install chrome || true'
+    : 'npm install && npx --yes puppeteer browsers install chrome || true'
 
   const config = {
     name: 'Quire Digital Publication Studio',

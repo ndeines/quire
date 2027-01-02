@@ -154,7 +154,7 @@ export default class CreateCommand extends Command {
       const quireVersion = await quire.initStarter(starter, projectPath, options)
       await quire.installInProject(projectPath, quireVersion, options)
 
-      const appliedArchetype = setup.template !== 'demo' || setup.title || setup.subtitle
+      const appliedArchetype = setup.template !== 'demo' || setup.title || setup.subtitle || setup.author
       if (appliedArchetype) {
         applyArchetype(projectPath, setup)
       }
