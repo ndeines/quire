@@ -55,49 +55,60 @@ There are three Quire repositories hosted on GitHub:
 - [**quire-starter-default**](https://github.com/thegetty/quire-starter-default): The default starter content for a Quire project
 - [**quire-docs**](https://github.com/thegetty/quire-docs): Quire website and documentation.
 
-## Installation and Usage for Quire
+## Installation and Usage (Experimental Fork)
 
-### macOS
+> [!TIP]
+> **No Admin Rights Required**: Unlike legacy upstream instructions, **never** run `sudo chown -R` on macOS or `PowerShell (Admin)` / `Set-ExecutionPolicy Unrestricted` on Windows. Use a user-local install, clone this fork directly, or launch in GitHub Codespaces.
 
-1. Download and install the LTS version of Node.js: https://nodejs.org/en/download/.
-2. Install Quire with `npm install --global @thegetty/quire-cli`
-3. If you receive an error message that says "Error: EACCES: permission denied," run `sudo chown -R $(whoami) $(npm config get prefix)/{lib/node_modules,bin,share}`. Then try step 2 again.
-4. Confirm installation with `quire --version`. You should see a version number that begins with a 1. If you receive the message "command not found" this means installation was unsuccessful.
-5. Vist the [*Get Started*](https://quire.getty.edu/docs-v1/getting-started) section of the documentation to begin a new Quire project.
+### Option 1: Try Instantly in GitHub Codespaces (Zero Local Install)
 
-### Windows
+Open this repository in **GitHub Codespaces** (uses [`.devcontainer/devcontainer.json`](./.devcontainer/devcontainer.json) pre-loaded with Node 22, Chromium for PDF export, and YAML schema validation) — ideal for workshops and IT-managed museum/university laptops.
 
-1. Download and install Git for Windows: https://gitforwindows.org/. 
-2. Download and install the LTS version of Node.js: https://nodejs.org/en/download/. 
-3. In PowerShell (Admin) install Quire with `npm install --global @thegetty/quire-cli`
-4. Once Quire has been installed, change your PowerShell permissions settings with  `Set-ExecutionPolicy -ExecutionPolicy Unrestricted`. 
-5. Confirm installation with `quire --version`. You should see a version number that begins with a 1. If you receive the message "command not found" this means installation was unsuccessful.
-6. Vist the [*Get Started*](https://quire.getty.edu/docs-v1/getting-started/) section of the documentation to begin a new Quire project.
+### Option 2: Run This Experimental Fork Locally (macOS, Linux, Windows)
+
+1. Install **Node.js 22 LTS** from https://nodejs.org/en/download/ (and Git if not already installed).
+2. Clone this fork and install dependencies:
+   ```bash
+   git clone https://github.com/ndeines/quire.git
+   cd quire
+   npm install
+   ```
+3. Run the experimental CLI directly via `node packages/cli/bin/cli.js` (or link it locally in a user-owned prefix — see [`scripts/install-quire.sh`](./scripts/install-quire.sh) for macOS/Linux and [`scripts/install-quire.ps1`](./scripts/install-quire.ps1) for Windows, which use user-scoped `RemoteSigned -Scope CurrentUser` with no Administrator prompt).
+4. Verify your environment with `quire doctor`, then scaffold a new book with `quire new my-book` (interactive wizard) or `quire new my-book --template catalogue --modern-css`.
 
 ## Dependencies
 
-Quire is centered around the static-site generator [Eleventy](https://www.11ty.dev/). The Quire command-line interface is written in JavaScript and requires [Node.js LTS](https://nodejs.org/en/) to run.
+Quire is built around [Eleventy](https://www.11ty.dev/) (v3.2+) and [Vite](https://vite.dev/), requiring **Node.js >= 22.0.0**.
 
-Either [PrinceXML](https://www.princexml.com/download/) or [Paged.js](https://pagedjs.org/) can be used for PDF generation.
+- **PDF Export**: Built-in in-repo **Paged.js** runner automatically uses your existing system **Google Chrome, Microsoft Edge, or Chromium** (no 300 MB browser download or `pagedjs-cli` required). Optional [PrinceXML](https://www.princexml.com/download/) is also supported via `--lib prince`.
+- **EPUB 3.0 Export**: Built-in native zero-dependency EPUB 3.0 packager (no `epubjs-cli` required). Optional Pandoc is supported via `--lib pandoc`.
 
+## Quire Commands
 
-## Quire Commands 
-
-| Option            | Result                                  | 
-| ----------------- | --------------------------------------- | 
+| Option            | Result                                  |
+| ----------------- | --------------------------------------- |
 | `-V, --version`   | Output the version number               |
-| `-h, --help`      | Output usage information                |
+| `-h, --help`      | Output usage information                |
 
-| Command               | Result                                                            |
-| --------------------- | ----------------------------------------------------------------- |
-| `new \<projectName\>` | Create a new Quire project in the current directory               |
-| `preview`             | Run the preview server in the current directory                   |
-| `build`               | Run the build command to generate the html site files             |
-| `pdf`                 | Output Quire project in PDF format (must run `quire build` first) |
-| `epub`                | Output Quire project in EPUB format (must run `quire build` first)|
-| `clean`               | Remove old `build` outputs                                        | 
+| Command | Result |
+| --- | --- |
+| `new [projectPath]` | Interactive wizard to create a new Quire book (`--template blank\|monograph\|catalogue\|demo`, `--modern-css`, `--eject`) |
+| `studio` | Launch the local visual authoring companion backed 100% by plain-text Markdown & YAML |
+| `preview` | Run the live Eleventy/Vite preview server |
+| `build` | Build the static HTML publication into `_site/` |
+| `export` | Validate and generate Web, EPUB 3.0, and PDF in a single command (`--formats web,epub,pdf`) |
+| `pdf` | Generate publication PDF (auto-builds if needed; `--no-build`, `--lib pagedjs\|prince`) |
+| `epub` | Generate EPUB 3.0 archive (auto-builds if needed; `--no-build`, `--lib epubjs\|pandoc`) |
+| `validate` | Pre-flight check YAML schemas, frontmatter, image paths, and `outline.yaml` (exits `1` on errors) |
+| `add <page\|artwork>` | Safely scaffold a new page or atomically sync image, `figures.yaml`, `objects.yaml`, and catalogue entry |
+| `doctor` | Diagnose Node, Git, PDF browser, and current publication health in plain English |
+| `update` | Safely update `.quire-engine/` (`--check`, `--migrate`, `--dry-run`) with automatic customization backups |
+| `server` | Serve built `_site/` locally for final review |
+| `deploy` | Generate a GitHub Pages workflow (matching your active Git branch) and `.devcontainer` config |
+| `info` | Read-only diagnostic summary of project layout and engine/CLI versions |
+| `clean` | Remove generated build outputs |
 
-For more information about these commands please see the [*Quire Commands*](https://quire.getty.edu/docs-v1/quire-commands/) section of our documentation.
+See [`docs/fork/README.md`](./docs/fork/README.md) for the full experimental changelog, architecture decisions, and testing logs, or visit [Quire's upstream documentation](https://quire.getty.edu/docs-v1/quire-commands/) for general publishing guides.
 
 ## Contributing to Quire 
 

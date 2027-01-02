@@ -1,4 +1,5 @@
 /* eslint-disable camelcase */
+import escape from 'html-escape'
 
 /**
  * Renders <head> meta and link tags
@@ -27,11 +28,11 @@ export default function (eleventyConfig) {
       },
       {
         name: 'dcterms.description',
-        content: publication.description.one_line || publication.description.full
+        content: publication.description?.one_line || publication.description?.full
       },
       {
         name: 'dcterms.identifier',
-        content: publication.identifier.isbn && publication.identifier.isbn.replace(/-/g, '')
+        content: publication.identifier?.isbn && publication.identifier.isbn.replace(/-/g, '')
       },
       {
         name: 'dcterms.language',
@@ -43,7 +44,7 @@ export default function (eleventyConfig) {
       }
     ]
 
-    publication.contributor.forEach((contributor) => {
+    ;(publication.contributor || []).forEach((contributor) => {
       const { type, full_name, first_name, last_name } = contributor
       const name = full_name || `${first_name} ${last_name}`
       switch (type) {
@@ -58,27 +59,31 @@ export default function (eleventyConfig) {
       }
     })
 
-    publication.publisher.forEach(({ name, location }) => {
+    ;(publication.publisher || []).forEach(({ name, location }) => {
       meta.push({
         name: 'dcterms.publisher',
         content: location ? `${name}, ${location}` : name
       })
     })
 
-    publication.subject.forEach(({ name }) => {
+    ;(publication.subject || []).forEach(({ name }) => {
       meta.push({
         name: 'dcterms.subject',
         content: name
       })
     })
 
+    const escapeAttr = (value) => escape(String(value)).replace(/>/g, '&gt;')
+
     const linkTags = links.map(({ rel, href }) => (
-      `<link rel="${rel}" href="${href}">`
+      `<link rel="${escapeAttr(rel)}" href="${escapeAttr(href)}">`
     ))
 
-    const metaTags = meta.map(({ name, content }) => (
-      `<meta name="${name}" content="${content}">`
-    ))
+    const metaTags = meta
+      .filter(({ content }) => content !== undefined && content !== null && content !== '')
+      .map(({ name, content }) => (
+        `<meta name="${escapeAttr(name)}" content="${escapeAttr(content)}">`
+      ))
 
     return `
     ${linkTags.join('\n')}
