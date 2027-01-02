@@ -66,7 +66,7 @@ export function findPuppeteerCachedChromeExecutable({
   const cacheDir = env.PUPPETEER_CACHE_DIR || path.join(os.homedir(), '.cache', 'puppeteer')
   const chromeDir = path.join(cacheDir, 'chrome')
   if (!exists(chromeDir)) return null
-  let entries = []
+  let entries
   try {
     entries = readdir(chromeDir)
   } catch {

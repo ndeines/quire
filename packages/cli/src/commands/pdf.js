@@ -29,7 +29,7 @@ async function loadConfig(configPath) {
     const data = fs.readFileSync(configPath, 'utf8')
     config = yaml.load(data) || {}
   } catch (error) {
-    throw new Error(`Could not parse ${configPath}: ${error.message}`)
+    throw new Error(`Could not parse ${configPath}: ${error.message}`, { cause: error })
   }
 
   // NB: Schemas and validators are specific to the 11ty version of the project being built

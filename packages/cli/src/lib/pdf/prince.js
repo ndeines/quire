@@ -53,12 +53,12 @@ export default async (publicationInput, coversInput, output, options = {}) => {
   }
 
   // Execute the page mapping PDF build
-  let pageMap = {}
+  let pageMap
   try {
     const pageMapOutput = await execa('prince', [...pageMapOptions, publicationInput])
     pageMap = JSON.parse(pageMapOutput.stdout)
   } catch (err) {
-    throw new Error(`Generating the PDF page map failed: ${err.stderr || err.message}`)
+    throw new Error(`Generating the PDF page map failed: ${err.stderr || err.message}`, { cause: err })
   }
 
   let coversData
@@ -76,7 +76,7 @@ export default async (publicationInput, coversInput, output, options = {}) => {
 
       coversData = fs.readFileSync(output, null)
     } catch (err) {
-      throw new Error(`Generating PDF cover pages failed: ${err.stderr || err.message}`)
+      throw new Error(`Generating PDF cover pages failed: ${err.stderr || err.message}`, { cause: err })
     }
   }
 
@@ -85,7 +85,7 @@ export default async (publicationInput, coversInput, output, options = {}) => {
   try {
     ({ stderr, stdout } = await execa('prince', [...cmdOptions, publicationInput]))
   } catch (err) {
-    throw new Error(`Printing the PDF failed: ${err.stderr || err.message}`)
+    throw new Error(`Printing the PDF failed: ${err.stderr || err.message}`, { cause: err })
   }
 
   const pdfData = fs.readFileSync(output, null)

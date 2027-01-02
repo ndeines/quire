@@ -118,7 +118,7 @@ async function initStarter (starter, projectPath, options = {}) {
       })
   } catch (error) {
     spinner?.fail('Could not download the starter project.')
-    throw new Error(`Unable to clone starter project from ${resolvedStarter}: ${error.message}`)
+    throw new Error(`Unable to clone starter project from ${resolvedStarter}: ${error.message}`, { cause: error })
   }
 
   /**
@@ -353,7 +353,7 @@ async function installInProject(projectPath, quireVersion, options = {}) {
       console.warn('[CLI:error]', error)
     }
     fs.rmSync(projectPath, { force: true, recursive: true })
-    throw new Error(`Could not install project dependencies: ${error.shortMessage || error.message}`)
+    throw new Error(`Could not install project dependencies: ${error.shortMessage || error.message}`, { cause: error })
   }
 
   const stagedEntries = fs
