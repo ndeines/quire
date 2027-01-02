@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Zero-admin Quire CLI installer for macOS and Linux.
+# Zero-admin Quire CLI installer for macOS and Linux (ndeines/quire experimental fork).
 # Never uses sudo or modifies system-owned directories.
+# When run from a local clone of ndeines/quire, links this fork's packages/cli.
+# When run standalone (e.g. via curl), installs Getty's upstream @thegetty/quire-cli unless
+# QUIRE_INSTALL_FROM_FORK_DIR is set.
 set -euo pipefail
 
 REQUIRED_MAJOR=22
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || pwd)"
+REPO_CLI_DIR="${QUIRE_INSTALL_FROM_FORK_DIR:-${SCRIPT_DIR}/../packages/cli}"
 
-echo "=== Quire Zero-Admin Installer (macOS / Linux) ==="
+echo "=== Quire Zero-Admin Installer (macOS / Linux — ndeines/quire fork) ==="
 
 if ! command -v node >/dev/null 2>&1; then
   echo "Error: Node.js is not installed."
@@ -34,8 +39,16 @@ if [ ! -w "$CURRENT_PREFIX" ] || { [ -d "${CURRENT_PREFIX}/lib" ] && [ ! -w "${C
   CURRENT_PREFIX="${USER_PREFIX}"
 fi
 
-echo "Installing @thegetty/quire-cli into ${CURRENT_PREFIX}..."
-npm install --global @thegetty/quire-cli
+if [ -f "${REPO_CLI_DIR}/package.json" ]; then
+  echo "Detected local ndeines/quire fork checkout at ${REPO_CLI_DIR}."
+  echo "Installing experimental fork CLI into ${CURRENT_PREFIX}..."
+  npm install --global "${REPO_CLI_DIR}"
+else
+  echo "Note: No local ndeines/quire checkout detected."
+  echo "Installing Getty's upstream published @thegetty/quire-cli from npm into ${CURRENT_PREFIX}."
+  echo "To install this experimental fork instead, clone https://github.com/ndeines/quire and run scripts/install-quire.sh from the repo."
+  npm install --global @thegetty/quire-cli
+fi
 
 BIN_DIR="${CURRENT_PREFIX}/bin"
 case ":${PATH}:" in

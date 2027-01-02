@@ -40,7 +40,8 @@ test('buildThemeCss cascades local_fonts, accent/text colors, and base_font_size
   }, { forPrint: true })
 
   t.true(css.includes('@font-face { font-family: "Foundry Serif"; src: url("_assets/fonts/foundry-regular.woff2") format("woff2");'))
-  t.true(css.includes('html { font-size: 9pt; }'))
+  t.true(css.includes('--quire-print-base-font-size: 9pt;'))
+  t.true(css.includes('html, body { font-size: 9pt; }'))
   t.true(css.includes('color: #24211d;'))
   t.true(css.includes('color: #8c2d19;'))
   t.true(css.includes('font-family: "Foundry Sans", sans-serif;'))

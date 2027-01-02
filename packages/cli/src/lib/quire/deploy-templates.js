@@ -150,6 +150,15 @@ export function buildNetlifyConfig({ decoupled = true, nodeVersion = '22' } = {}
  * @param  {Boolean} [options.decoupled=true]
  * @return {String}
  */
+const QUIRE_YAML_SCHEMAS = {
+  'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/publication.schema.json': 'content/_data/publication.yaml',
+  'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/config.schema.json': 'content/_data/config.yaml',
+  'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/figures.schema.json': 'content/_data/figures.yaml',
+  'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/objects.schema.json': 'content/_data/objects.yaml',
+  'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/references.schema.json': 'content/_data/references.yaml',
+  'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/theme.schema.json': 'content/_data/theme.yaml'
+}
+
 export function buildDevcontainerConfig({ decoupled = true } = {}) {
   const postCreateCommand = decoupled
     ? 'npm install --global @thegetty/quire-cli && npm install --prefix .quire-engine && npx puppeteer browsers install chrome || true'
@@ -179,7 +188,8 @@ export function buildDevcontainerConfig({ decoupled = true } = {}) {
         settings: {
           'files.autoSave': 'afterDelay',
           'yaml.validate': true,
-          'yaml.format.enable': true
+          'yaml.format.enable': true,
+          'yaml.schemas': QUIRE_YAML_SCHEMAS
         }
       }
     }
@@ -198,6 +208,7 @@ export function buildVscodeSettings() {
     'editor.wordWrap': 'on',
     'files.autoSave': 'afterDelay',
     'yaml.validate': true,
+    'yaml.schemas': QUIRE_YAML_SCHEMAS,
     'files.exclude': {
       '**/.11ty-vite': true,
       '**/node_modules': true

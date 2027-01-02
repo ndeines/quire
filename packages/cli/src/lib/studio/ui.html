@@ -383,6 +383,12 @@
           <label for="fig-caption">Caption</label>
           <input id="fig-caption" type="text" placeholder="Artist, Title, Year." />
         </div>
+        <div style="margin-top:0.75rem">
+          <label style="display:inline-flex;align-items:center;gap:0.45rem;font-weight:500;cursor:pointer">
+            <input id="fig-zoom" type="checkbox" style="width:auto" />
+            Enable Deep Zoom (IIIF image tiles)
+          </label>
+        </div>
         <div class="actions">
           <button type="submit" class="btn primary" id="btn-save-figure">Save Figure</button>
           <button type="button" class="btn" id="btn-reset-figure" style="display:none">Cancel Edit</button>
@@ -451,8 +457,10 @@
       <form class="card" id="ref-form">
         <h2 id="ref-form-title">Add Reference</h2>
         <input type="hidden" id="ref-original-id" value="" />
-        <div class="grid-2">
-          <div><label for="ref-id">Short Citation ID</label><input id="ref-id" type="text" required placeholder="Evans 1938" /></div>
+        <div class="grid-3">
+          <div><label for="ref-id">Citation ID</label><input id="ref-id" type="text" required placeholder="Evans 1938" /></div>
+          <div><label for="ref-short">Short Form (optional)</label><input id="ref-short" type="text" placeholder="Evans 1938" /></div>
+          <div><label for="ref-sort-as">Sort As (optional)</label><input id="ref-sort-as" type="text" placeholder="Evans, Walker 1938" /></div>
         </div>
         <div style="margin-top:0.9rem">
           <label for="ref-full">Full Bibliographic Entry (Markdown italics allowed)</label>
@@ -894,6 +902,7 @@
         $('fig-caption').value = f.caption || ''
         $('fig-credit').value = f.credit || ''
         $('fig-alt').value = f.alt || ''
+        $('fig-zoom').checked = Boolean(f.zoom)
         $('btn-reset-figure').style.display = 'inline-flex'
         return
       }
@@ -912,6 +921,7 @@
     function resetFigureForm() {
       $('figure-form').reset()
       $('fig-original-id').value = ''
+      $('fig-zoom').checked = false
       $('fig-form-title').textContent = 'Add New Figure'
       $('btn-reset-figure').style.display = 'none'
     }
@@ -930,7 +940,8 @@
             src: $('fig-src').value,
             caption: $('fig-caption').value,
             credit: $('fig-credit').value,
-            alt: $('fig-alt').value
+            alt: $('fig-alt').value,
+            zoom: $('fig-zoom').checked
           })
         })
         toast(originalId ? 'Updated figure in figures.yaml' : 'Added figure to figures.yaml')
@@ -1058,6 +1069,8 @@
         $('ref-form-title').textContent = `Edit Reference "${r.id}"`
         $('ref-original-id').value = r.id
         $('ref-id').value = r.id
+        $('ref-short').value = r.short || ''
+        $('ref-sort-as').value = r.sort_as || ''
         $('ref-full').value = r.full
         $('btn-reset-ref').style.display = 'inline-flex'
         return
@@ -1091,6 +1104,8 @@
           body: JSON.stringify({
             originalId: originalId || undefined,
             id: $('ref-id').value,
+            short: $('ref-short').value || undefined,
+            sort_as: $('ref-sort-as').value || undefined,
             full: $('ref-full').value
           })
         })
