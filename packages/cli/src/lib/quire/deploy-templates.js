@@ -155,6 +155,7 @@ const QUIRE_YAML_SCHEMAS = {
   'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/config.schema.json': 'content/_data/config.yaml',
   'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/figures.schema.json': 'content/_data/figures.yaml',
   'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/objects.schema.json': 'content/_data/objects.yaml',
+  'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/outline.schema.json': 'content/_data/outline.yaml',
   'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/references.schema.json': 'content/_data/references.yaml',
   'https://raw.githubusercontent.com/ndeines/quire/main/packages/cli/schemas/theme.schema.json': 'content/_data/theme.yaml'
 }

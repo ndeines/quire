@@ -49,9 +49,11 @@ export function registerOption(subCommand, entry) {
     }
 
     const [ short, long, description, fourth, fifth ] = tuple
-    const flags = /^-\w/.test(short) && /^--\w/.test(long)
-      ? [short, long].join(', ')
-      : [short, long].join('')
+    const shortFlag = typeof short === 'string' ? short.trim() : ''
+    const longFlag = typeof long === 'string' ? long.trim() : ''
+    const flags = /^-\w/.test(shortFlag) && /^--\w/.test(longFlag)
+      ? `${shortFlag}, ${longFlag}`
+      : (shortFlag || longFlag)
 
     const hasConfigInFourth = fourth && typeof fourth === 'object' && !Array.isArray(fourth)
     const defaultValue = hasConfigInFourth ? undefined : fourth
