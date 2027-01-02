@@ -1,5 +1,20 @@
-# Quire
-[![CircleCI](https://dl.circleci.com/status-badge/img/gh/thegetty/quire/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/thegetty/quire/tree/main)
+# Quire *(Experimental Fork — `ndeines/quire`)*
+
+> [!IMPORTANT]
+> **Experimental Space**: This repository (`ndeines/quire`) is an **independent experimental fork** of Getty's [`thegetty/quire`](https://github.com/thegetty/quire) built to prototype, test, and evaluate moving Quire toward new goals—especially **non-developer first-hour usability**, **long-term version compatibility & safe upgradeability**, and **modern security/architecture hygiene**.
+>
+> It is **not** an official Getty release. Every phase, user research study, architectural decision record (ADR), security audit, and QA regression session is documented in an ongoing papertrail under [`docs/fork/`](./docs/fork/README.md) for future developers and collaborators:
+>
+> - **[Fork Hub & Phase 1–7 Ledger](./docs/fork/README.md)** — Goals, phase rationales, PR history, new CLI commands, and how to log future phases
+> - **[UX Research & Validation Studies](./docs/fork/ux-research-and-validation.md)** — Baseline 4-persona non-developer study, 11 empirical landmines, and post-Phase-4 validation re-test (`0/4 → 4/4` completion)
+> - **[Architecture, Longevity Audit & Decisions (ADRs)](./docs/fork/architecture-and-decisions.md)** — Legacy compatibility stress tests, silent-failure audit, and tradeoff records for E1–E4 (`.quire-engine/`, modern PDF/EPUB3, schema parity, dual-era Sass/modern CSS)
+> - **[Testing, Security & QA Regression Log](./docs/fork/testing-and-qa-log.md)** — Ongoing automated test counts, `npm audit` progression (`29 → 0` CVEs), and Phase 1–7 QA verification matrices
+
+---
+
+## Upstream Quire Overview
+
+[![Upstream CircleCI](https://dl.circleci.com/status-badge/img/gh/thegetty/quire/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/thegetty/quire/tree/main)
 
 ## About Quire 
 
