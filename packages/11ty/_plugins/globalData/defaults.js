@@ -11,8 +11,8 @@ export const DEFAULT_CONFIG = {
     accessibilitySummary: '',
     accessMode: ['textual', 'visual'],
     accessModeSufficient: ['textual,visual', 'textual'],
-    accessibilityFeature: ['unknown'],
-    accessibilityHazard: ['unknown']
+    accessibilityFeature: ['structuralNavigation'],
+    accessibilityHazard: ['none']
   },
   accordion: {
     controls: 'arrow',

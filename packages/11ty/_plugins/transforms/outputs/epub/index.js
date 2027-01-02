@@ -30,33 +30,69 @@ export default (eleventyConfig, collections) => {
     write('manifest.json', JSON.stringify(manifest))
 
     /**
-     * Copy font and icon directories
-     */
-    const assetDirsToCopy = ['fonts']
-
-    assetDirsToCopy.forEach((name) => {
-      const source = path.join(eleventyConfig.directoryAssignments.input, assetsDir, name)
-      const dest = path.join(outputDir, assetsDir, name)
-
-      if (!fs.existsSync(source)) {
-        console.warn(`The asset directory ${source} does not exist.`)
-        return
-      }
-
-      fs.copySync(source, dest)
-    })
-
-    /**
-     * Copy styles
+     * Compile or read EPUB styles (and append any self-hosted local_fonts from theme.yaml)
      */
     const plainCssPath = path.resolve(eleventyConfig.directoryAssignments.input, assetsDir, 'styles', 'epub.css')
     const stylesPath = path.resolve(eleventyConfig.directoryAssignments.input, assetsDir, 'styles', 'epub.scss')
+    let epubCss = ''
     if (fs.existsSync(plainCssPath)) {
-      write(path.join(assetsDir, 'epub.css'), fs.readFileSync(plainCssPath, 'utf8'))
+      epubCss = fs.readFileSync(plainCssPath, 'utf8')
     } else if (fs.existsSync(stylesPath)) {
       const sassOptions = getSassOptions()
-      const styles = sass.compile(stylesPath, sassOptions)
-      write(path.join(assetsDir, 'epub.css'), styles.css)
+      epubCss = sass.compile(stylesPath, sassOptions).css
+    }
+
+    const themeLocalFonts = Array.isArray(eleventyConfig.globalData?.theme?.typography?.local_fonts)
+      ? eleventyConfig.globalData.theme.typography.local_fonts
+      : []
+
+    if (epubCss) {
+      write(path.join(assetsDir, 'epub.css'), epubCss)
+    }
+
+    /**
+     * Copy ONLY valid EPUB3 font files (.woff2, .woff, .otf, .ttf) that are actually referenced
+     * in epub.css or declared in theme.yaml typography.local_fonts (never obsolete .eot or .scss files).
+     */
+    const VALID_EPUB_FONT_EXTS = new Set(['.woff2', '.woff', '.otf', '.ttf'])
+    const fontsSourceDir = path.join(eleventyConfig.directoryAssignments.input, assetsDir, 'fonts')
+    if (fs.existsSync(fontsSourceDir)) {
+      const referencedNames = new Set()
+      for (const match of epubCss.matchAll(/url\(\s*['"]?([^'")?#]+)['"]?\s*\)/gi)) {
+        const refPath = match[1].trim()
+        const ext = path.extname(refPath).toLowerCase()
+        if (VALID_EPUB_FONT_EXTS.has(ext)) {
+          referencedNames.add(path.basename(refPath))
+        }
+      }
+      for (const entry of themeLocalFonts) {
+        if (entry && typeof entry.src === 'string') {
+          const ext = path.extname(entry.src).toLowerCase()
+          if (VALID_EPUB_FONT_EXTS.has(ext)) {
+            referencedNames.add(path.basename(entry.src))
+          }
+        }
+      }
+
+      if (referencedNames.size > 0) {
+        const walkFonts = (dir) => {
+          for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const full = path.join(dir, entry.name)
+            if (entry.isDirectory()) {
+              walkFonts(full)
+            } else if (entry.isFile()) {
+              const ext = path.extname(entry.name).toLowerCase()
+              if (VALID_EPUB_FONT_EXTS.has(ext) && referencedNames.has(entry.name)) {
+                const relFromFonts = path.relative(fontsSourceDir, full)
+                const dest = path.join(outputDir, assetsDir, 'fonts', relFromFonts)
+                fs.ensureDirSync(path.dirname(dest))
+                fs.copySync(full, dest)
+              }
+            }
+          }
+        }
+        walkFonts(fontsSourceDir)
+      }
     }
 
     /**
