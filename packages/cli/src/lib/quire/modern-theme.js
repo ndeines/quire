@@ -1078,6 +1078,24 @@ export const MODERN_CSS = `/* ==================================================
     border-radius: 3px;
   }
 
+  q-lightbox .q-lightbox-slides__element canvas-panel,
+  q-lightbox .q-lightbox-slides__element image-service {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-height: min(58vh, 500px);
+    height: min(64vh, 560px);
+    position: relative;
+  }
+
+  @media (max-width: 640px) {
+    q-lightbox .q-lightbox-slides__element canvas-panel,
+    q-lightbox .q-lightbox-slides__element image-service {
+      min-height: 280px;
+      height: min(48vh, 360px);
+    }
+  }
+
   q-lightbox .q-figure-slides__slide-ui {
     width: 100%;
     max-width: 38rem;
