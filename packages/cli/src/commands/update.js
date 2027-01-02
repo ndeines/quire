@@ -4,7 +4,7 @@ import { readEngineVersion } from '#lib/quire/project-info.js'
 import Command from '#src/Command.js'
 import boxen from 'boxen'
 import chalk from 'chalk'
-import { execaCommand } from 'execa'
+import { execaCommand, execaSync } from 'execa'
 import fs from 'fs-extra'
 import ora from 'ora'
 import packageConfig from '#src/packageConfig.js'
@@ -161,6 +161,82 @@ export function backupLegacyEngineEntries(cwd) {
   return relBackupDir
 }
 
+/**
+ * Detect locally modified or added files inside `.quire-engine/` (checking `git status`
+ * when in a git repo plus any custom files in `_layouts/`, `_includes/`, `_plugins/`
+ * not present in `targetEngineDir`).
+ *
+ * @param  {String} cwd
+ * @param  {String} engineDir
+ * @param  {String} [targetEngineDir]
+ * @return {Array<{ path: String, reason: String }>}
+ */
+export function detectDecoupledEngineCustomizations(cwd, engineDir, targetEngineDir) {
+  const customized = []
+  const seen = new Set()
+
+  // 1. Check custom/extra files inside key template & plugin directories
+  if (targetEngineDir && fs.existsSync(engineDir)) {
+    for (const sub of ['_layouts', '_includes', '_plugins', '_lib']) {
+      const srcSub = path.join(engineDir, sub)
+      if (!fs.existsSync(srcSub)) continue
+      for (const relFile of collectFilesRecursive(srcSub, sub)) {
+        const targetFile = path.join(targetEngineDir, relFile)
+        if (!fs.existsSync(targetFile)) {
+          const fullRel = path.posix.join(ENGINE_DIR_NAME, relFile)
+          seen.add(fullRel)
+          customized.push({ path: fullRel, reason: 'custom file added inside .quire-engine/' })
+        }
+      }
+    }
+  }
+
+  // 2. Check git working-tree modifications/untracked files inside `.quire-engine/`
+  if (fs.existsSync(path.join(cwd, '.git'))) {
+    try {
+      const out = fs.existsSync(engineDir)
+        ? execaSync('git', ['status', '--porcelain', '--', ENGINE_DIR_NAME], { cwd }).stdout
+        : ''
+      for (const rawLine of out.split(/\r?\n/)) {
+        const trimmed = rawLine.trim()
+        if (!trimmed) continue
+        const fileRel = trimmed.slice(3).trim().replace(/^"|"$/g, '')
+        if (!fileRel || fileRel.includes('node_modules')) continue
+        if (!seen.has(fileRel)) {
+          seen.add(fileRel)
+          customized.push({ path: fileRel, reason: 'modified or untracked in git' })
+        }
+      }
+    } catch {
+      // Non-fatal if git is unavailable
+    }
+  }
+
+  return customized
+}
+
+/**
+ * Copy `.quire-engine/` (excluding `node_modules` and `package-lock.json`) into
+ * `.quire-migration-backup/<timestamp>/.quire-engine/` before replacing it on update.
+ *
+ * @param  {String} cwd
+ * @param  {String} engineDir
+ * @return {String} Relative backup directory path
+ */
+export function backupDecoupledEngineDir(cwd, engineDir) {
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const relBackupDir = path.posix.join('.quire-migration-backup', timestamp)
+  const destDir = path.join(cwd, relBackupDir, ENGINE_DIR_NAME)
+  fs.ensureDirSync(destDir)
+  fs.copySync(engineDir, destDir, {
+    filter: (src) => {
+      const name = path.basename(src)
+      return !IGNORED_BACKUP_ENTRIES.has(name)
+    }
+  })
+  return relBackupDir
+}
+
 const readCurrentEngineVersion = readEngineVersion
 
 /**
@@ -255,17 +331,19 @@ export default class UpdateCommand extends Command {
       console.info(`  Target version:  ${chalk.cyan(targetVersion)}`)
 
       if (!decoupled) {
-        if (options.quirePath) {
-          const customItems = detectLegacyCustomizations(cwd, path.resolve(options.quirePath))
-          if (customItems.length > 0) {
-            console.info('')
-            console.info(chalk.yellow(`  Detected ${customItems.length} customized legacy engine file(s) that will be backed up to .quire-migration-backup/:`))
-            for (const item of customItems.slice(0, 10)) {
-              console.info(chalk.dim(`    - ${item.path} (${item.reason})`))
-            }
-            if (customItems.length > 10) {
-              console.info(chalk.dim(`    ... and ${customItems.length - 10} more`))
-            }
+        const baselineDir = options.quirePath ? path.resolve(options.quirePath) : undefined
+        const customItems = detectLegacyCustomizations(cwd, baselineDir)
+        if (customItems.length > 0) {
+          console.info('')
+          const label = baselineDir
+            ? `Detected ${customItems.length} customized legacy engine file(s) that will be backed up to .quire-migration-backup/:`
+            : `Found ${customItems.length} legacy root engine file(s) that will be backed up to .quire-migration-backup/ on migration:`
+          console.info(chalk.yellow(`  ${label}`))
+          for (const item of customItems.slice(0, 10)) {
+            console.info(chalk.dim(`    - ${item.path} (${item.reason})`))
+          }
+          if (customItems.length > 10) {
+            console.info(chalk.dim(`    ... and ${customItems.length - 10} more`))
           }
         }
         console.info('')
@@ -338,12 +416,16 @@ export default class UpdateCommand extends Command {
       return
     }
 
-    let customizedFiles = []
+    let customizedFiles
     let migrationBackupDir = null
 
     // Atomic swap with rollback protection
     try {
       if (decoupled) {
+        customizedFiles = detectDecoupledEngineCustomizations(cwd, engineDir, tmpEngineDir)
+        if (customizedFiles.length > 0) {
+          migrationBackupDir = backupDecoupledEngineDir(cwd, engineDir)
+        }
         fs.moveSync(engineDir, backupEngineDir, { overwrite: true })
         fs.moveSync(tmpEngineDir, engineDir, { overwrite: true })
         fs.removeSync(backupEngineDir)

@@ -45,6 +45,7 @@ async function renderDocumentWithPagedJs(browser, inputHtmlPath, options = {}) {
   const polyfillPath = resolvePagedPolyfillPath()
 
   const server = createStaticServer(rootDir)
+  server.keepAliveTimeout = 0
   await new Promise((resolve, reject) => {
     server.once('error', reject)
     server.listen(0, '127.0.0.1', resolve)
@@ -105,6 +106,7 @@ async function renderDocumentWithPagedJs(browser, inputHtmlPath, options = {}) {
     }
   } finally {
     await page.close().catch(() => {})
+    server.closeAllConnections?.()
     await new Promise((resolve) => server.close(() => resolve()))
   }
 }

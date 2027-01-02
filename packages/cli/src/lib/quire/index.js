@@ -1,5 +1,6 @@
 import { ENGINE_DIR_NAME } from '#lib/11ty/paths.js'
 import { execa, execaCommand } from 'execa'
+import { isModernCssProject, rewriteAppJsForModernCss } from './modern-theme.js'
 import config from '#lib/conf/config.js'
 import { cwd } from 'node:process'
 import fs from 'fs-extra'
@@ -51,18 +52,17 @@ function getVersionsFromStarter(projectPath) {
 }
 
 /**
- * 
- * @param {String} starter 
- * @returns {String} path to starter template
+ * Resolve a starter repository URL or local filesystem path (absolute or relative to `process.cwd()`).
+ *
+ * @param  {String} starter
+ * @return {String} path or URL to starter template
  */
-function resolveStarterPath(starter) {
-  // Abs or URL
+export function resolveStarterPath(starter) {
   if (path.isAbsolute(starter) || starter.includes('://')) {
     return starter
   }
 
-  // Relative
-  return path.resolve(__dirname, starter)
+  return path.resolve(cwd(), starter)
 }
 
 /**
@@ -231,6 +231,7 @@ function syncEngineAssets(engineSourceDir, projectPath, { preserveCustomJs = fal
   if (!fs.existsSync(srcAssets)) return
 
   const destAssets = path.join(projectPath, 'content', '_assets')
+  const modernCssActive = isModernCssProject(projectPath)
   const customJsPath = path.join(destAssets, 'javascript', 'custom.js')
   const savedCustomJs = preserveCustomJs && fs.existsSync(customJsPath)
     ? fs.readFileSync(customJsPath, 'utf8')
@@ -241,6 +242,10 @@ function syncEngineAssets(engineSourceDir, projectPath, { preserveCustomJs = fal
 
   if (savedCustomJs !== null) {
     fs.writeFileSync(customJsPath, savedCustomJs, 'utf8')
+  }
+
+  if (modernCssActive) {
+    rewriteAppJsForModernCss(projectPath)
   }
 }
 
@@ -263,11 +268,18 @@ async function stageQuireEngine(targetDir, quireVersion, options = {}) {
       filter: (src) => !IGNORED_ENGINE_DIRS.has(path.basename(src))
     })
   } else {
-    await execaCommand(`npm pack ${ options.debug ? '--loglevel verbose' : '--quiet' } --pack-destination ${targetDir} ${quire11tyPackage}`)
+    const packArgs = [
+      'pack',
+      ...(options.debug ? ['--loglevel', 'verbose'] : ['--quiet']),
+      '--pack-destination',
+      targetDir,
+      quire11tyPackage
+    ]
+    await execa('npm', packArgs)
 
     // Extract only the package dir from the tarball and strip it from the extracted path
     const tarballPath = path.join(targetDir, `thegetty-quire-11ty-${quireVersion}.tgz`)
-    await execaCommand(`tar -xzf ${tarballPath} -C ${targetDir} --strip-components=1 package/`)
+    await execa('tar', ['-xzf', tarballPath, '-C', targetDir, '--strip-components=1', 'package/'])
 
     fs.rmSync(tarballPath)
   }

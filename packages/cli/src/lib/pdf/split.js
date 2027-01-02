@@ -1,19 +1,22 @@
-import path from 'node:path'
-
 import { PDFDocument } from 'pdf-lib'
 import { resolveProjectPaths } from '#lib/11ty/index.js'
+import path from 'node:path'
 
 /**
- * @function splitPdf(file,pageMap) -- sections out individual PDFs from `file` according to `pageMap`
+ * Split a full publication PDF into individual per-section PDFs according to `pageMap`.
  *
- * @param {ArrayBuffer} file - PDF file to split
- * @param {Object} pageMap - page map to split PDF by
+ * Uses `PDFDocument.create()` + `copyPages()` rather than cloning the entire document
+ * and calling `removePage()`, so each chapter PDF embeds only the images and fonts
+ * referenced by its own pages (preventing 50x-100x full-book XObject bloat).
  *
- * Creates individual PDFs by copying `file` (so boxes are already set) and stripping pages out of the range (in reverse order to retain the index sequence)
- * Returns a map of file paths to PDF binary data for serialization
+ * @param  {Buffer|Uint8Array} file
+ * @param  {Buffer|Uint8Array|undefined} coversFile
+ * @param  {Object} pageMap
+ * @param  {Object} pdfConfig
+ * @return {Promise<Object<string, Uint8Array>>}
  */
 export async function splitPdf(file, coversFile, pageMap, pdfConfig) {
-  if (!pdfConfig) {
+  if (!pdfConfig || !pageMap || typeof pageMap !== 'object') {
     return {}
   }
 
@@ -21,27 +24,34 @@ export async function splitPdf(file, coversFile, pageMap, pdfConfig) {
   const { output, projectRoot } = resolveProjectPaths()
 
   const pdfDoc = await PDFDocument.load(file)
-
+  const totalPages = pdfDoc.getPageCount()
   const coversDoc = (coversFile !== undefined) ? await PDFDocument.load(coversFile) : undefined
 
   const resultFiles = {}
 
   for (const [pageId, pageConfig] of Object.entries(pageMap)) {
     const { endPage, startPage, coverPage } = pageConfig
-
-    const sectionDoc = await pdfDoc.copy()
-
-    for (let p = pdfDoc.getPageCount() - 1; p > endPage; --p) {
-      sectionDoc.removePage(p)
-    }
-    for (let q = startPage - 1; q >= 0; --q) {
-      sectionDoc.removePage(q)
+    const safeStart = Math.max(0, Number(startPage))
+    const safeEnd = Math.min(totalPages - 1, Number(endPage))
+    if (!Number.isInteger(safeStart) || !Number.isInteger(safeEnd) || safeStart > safeEnd) {
+      continue
     }
 
-    if (coversDoc && coverPage !== undefined && coverPage >= 0) {
-      // NB: `copyPages()` sets page sizing + other metadata on the way into the target PDF
-      const cover = await sectionDoc.copyPages(coversDoc, [coverPage])
-      sectionDoc.insertPage(0, cover[0])
+    const pageIndices = []
+    for (let idx = safeStart; idx <= safeEnd; idx += 1) {
+      pageIndices.push(idx)
+    }
+
+    const sectionDoc = await PDFDocument.create()
+
+    if (coversDoc && coverPage !== undefined && coverPage >= 0 && coverPage < coversDoc.getPageCount()) {
+      const [cover] = await sectionDoc.copyPages(coversDoc, [coverPage])
+      sectionDoc.addPage(cover)
+    }
+
+    const copiedPages = await sectionDoc.copyPages(pdfDoc, pageIndices)
+    for (const page of copiedPages) {
+      sectionDoc.addPage(page)
     }
 
     const section = await sectionDoc.save()
@@ -55,4 +65,3 @@ export async function splitPdf(file, coversFile, pageMap, pdfConfig) {
 
   return resultFiles
 }
-    

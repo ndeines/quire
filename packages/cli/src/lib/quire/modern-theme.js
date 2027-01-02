@@ -518,6 +518,42 @@ export const MODERN_LIGHTBOX_CSS = `/* Quire Modern Lightbox Component Styles (Z
 `
 
 /**
+ * Detect whether a Quire publication uses the modern, Bulma-free CSS-variables theme
+ * (`content/_assets/styles/modern.css` present and legacy `application.scss` absent).
+ *
+ * @param  {String} projectPath
+ * @return {Boolean}
+ */
+export function isModernCssProject(projectPath) {
+  const stylesDir = path.join(projectPath, 'content', '_assets', 'styles')
+  return fs.existsSync(path.join(stylesDir, 'modern.css')) && !fs.existsSync(path.join(stylesDir, 'application.scss'))
+}
+
+/**
+ * Rewrite Vite JS entry stylesheet imports in `content/_assets/javascript/application/index.js`
+ * from legacy `.scss` files to `modern.css` + `custom.css`.
+ *
+ * @param  {String} projectPath
+ */
+export function rewriteAppJsForModernCss(projectPath) {
+  const jsEntry = path.join(projectPath, 'content', '_assets', 'javascript', 'application', 'index.js')
+  if (!fs.existsSync(jsEntry)) return
+
+  const lines = fs.readFileSync(jsEntry, 'utf8').split(/\r?\n/)
+  const updatedLines = []
+  for (const line of lines) {
+    if (/^\s*import\s+['"]\.\.\/\.\.\/fonts\/index\.scss['"]\s*;?\s*$/.test(line)) continue
+    if (/^\s*import\s+['"]\.\.\/\.\.\/styles\/screen\.scss['"]\s*;?\s*$/.test(line)) continue
+    if (/^\s*import\s+['"]\.\.\/\.\.\/styles\/application\.scss['"]\s*;?\s*$/.test(line)) {
+      updatedLines.push('import \'../../styles/modern.css\'')
+      continue
+    }
+    updatedLines.push(line)
+  }
+  fs.writeFileSync(jsEntry, updatedLines.join('\n'))
+}
+
+/**
  * Convert a scaffolded Quire project to the modern, Bulma-free, zero-Sass CSS-variables theme.
  *
  * - Installs `content/_assets/styles/modern.css`, `epub.css`, and `components/q-lightbox.css`
@@ -531,7 +567,6 @@ export function applyModernCssTheme(projectPath) {
   const assetsDir = path.join(projectPath, 'content', '_assets')
   const stylesDir = path.join(assetsDir, 'styles')
   const componentsDir = path.join(stylesDir, 'components')
-  const jsEntry = path.join(assetsDir, 'javascript', 'application', 'index.js')
 
   fs.ensureDirSync(componentsDir)
   fs.writeFileSync(path.join(stylesDir, 'modern.css'), MODERN_CSS)
@@ -561,18 +596,5 @@ export function applyModernCssTheme(projectPath) {
   }
 
   // Rewrite Vite JS entry stylesheet imports to modern.css + custom.css
-  if (fs.existsSync(jsEntry)) {
-    const lines = fs.readFileSync(jsEntry, 'utf8').split(/\r?\n/)
-    const updatedLines = []
-    for (const line of lines) {
-      if (/^\s*import\s+['"]\.\.\/\.\.\/fonts\/index\.scss['"]\s*;?\s*$/.test(line)) continue
-      if (/^\s*import\s+['"]\.\.\/\.\.\/styles\/screen\.scss['"]\s*;?\s*$/.test(line)) continue
-      if (/^\s*import\s+['"]\.\.\/\.\.\/styles\/application\.scss['"]\s*;?\s*$/.test(line)) {
-        updatedLines.push('import \'../../styles/modern.css\'')
-        continue
-      }
-      updatedLines.push(line)
-    }
-    fs.writeFileSync(jsEntry, updatedLines.join('\n'))
-  }
+  rewriteAppJsForModernCss(projectPath)
 }

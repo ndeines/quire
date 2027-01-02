@@ -14,7 +14,8 @@ Every phase on `ndeines/quire` requires:
 | **Upstream Baseline** | 6 | 38 | 5 | ESLint 8 (EOL) | **29** *(2 Critical, 22 High, 4 Mod, 1 Low)* |
 | **Phase 1–5 (PRs #1–#5)** | 34 | 42 | 5 | ESLint 8 (0 errors) | 29 *(unchanged; UX & feature focus)* |
 | **Phase 6 (PR #6)** | 42 | 45 | 5 | ESLint 8 (0 errors) | 29 *(audited & triaged for E3/E4)* |
-| **Phase 7 (PR #7)** | **57** | **48** | **5** | **ESLint 10 flat config (0 errors)** | **0** *(0 Critical, 0 High, 0 Mod, 0 Low across 949 pkgs)* |
+| **Phase 7 (PR #7)** | 57 | 48 | 5 | ESLint 10 flat config (0 errors) | 0 *(0 Critical, 0 High, 0 Mod, 0 Low across 949 pkgs)* |
+| **Phase 8A (PR #8)** | **64** | **49** | **5** | **ESLint 10 (`globals.nodeBuiltin`, 0 errors)** | **0** *(0 Critical, 0 High, 0 Mod, 0 Low across 949 pkgs)* |
 
 ---
 
@@ -33,7 +34,7 @@ Every phase on `ndeines/quire` requires:
 - **Silent-failure & data-safety fixes**: Verified `quire info` preserves legacy plain-text `.quire` files read-only; `quire server` handles malformed `/%ZZ` URLs without crashing; Studio preserves `references.yaml` `short`/`sort_as` and contributor `full_name`/`role`; `QUIRE_DEBUG_LOG` empty-string handling verified; `local_fonts[].src` validated against `content/_assets/`.
 
 ### Phase 7 QA Session (PR #7 — 15 / 15 PASS, 0 FAIL)
-*Branch: `phase-7-strategic-modernization` @ `11b2244` (prior to docs commit)*
+*Branch: `phase-7-strategic-modernization` @ `11b2244` (merged in `5c55c50`)*
 
 | # | Area | Check | Verdict | Exact Evidence & Metrics |
 | :---: | :--- | :--- | :---: | :--- |
@@ -53,7 +54,16 @@ Every phase on `ndeines/quire` requires:
 | 14 | **E2** | Modern CSS `theme.yaml` customization + full Web/EPUB/PDF export | **PASS** | Exit 0, **0 Sass deprecation warnings**. Web CSS: **6.73 kB** (**97.8% smaller** than Bulma) with `--quire-accent-color: #1a5276`; EPUB: valid OCF3 with plain `epub.css`; PDF: `%PDF-1.4`, 10 pp, physical `/MediaBox [0 0 432 648]` (**6in × 9in** from `theme.yaml`) |
 | 15 | **Hygiene** | Repository `git status` | **PASS** | Working tree clean |
 
-#### Non-Blocking Follow-Ups Noted During Phase 7 QA
-1. When scaffolding with `--modern-css`, unused starter `.scss` partials (e.g., `bulma-components.scss`, `variables.scss`) remain on disk even though they are never imported or compiled; a future cleanup can optionally remove them for an even tidier `styles/` directory.
-2. Pre-existing non-fatal browser `pageerror`s appear in `quire pdf --debug` when interactive web scripts execute against the stripped `pdf.html` DOM (PDF rendering succeeds cleanly).
-3. Pre-existing ESLint warnings (`30` in `packages/cli` mostly `sort-imports`, `3` fixable unused-disable comments in `packages/11ty`) can be swept in a future style-only cleanup PR.
+### Phase 8A QA Session (PR #8 — 7 / 7 PASS, 0 FAIL)
+*Branch: `phase-8a-p0-security-and-perf` @ `79152da`*
+
+| # | Area | Check | Verdict | Exact Evidence & Metrics |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | **Toolchain** | `npm audit`, ESLint 10 (`globals.nodeBuiltin`), workspace tests | **PASS** | `0` vulnerabilities; **0 lint errors** in CLI & 11ty; **64/64 CLI AVA** + **49/49 11ty AVA** + **5/5 IIIF manifest** = **118 tests passing** |
+| 2 | **P0-1 Studio** | Path traversal, Origin, Host, SVG CSP & UTF-8 live HTTP tests | **PASS** | `POST /api/objects` traversal → **HTTP 400** (0 files copied); cross-port `Origin` → **HTTP 403**; non-loopback `Host` → **HTTP 403**; `.svg` served with `CSP: default-src 'none'; sandbox` + `nosniff`; chunked multi-byte UTF-8 persisted intact |
+| 3 | **P0-2 & P0-3 PDF** | Live `demo` `quire export` timing & 11 split chapter PDF sizes | **PASS** | Total export **25.51s** (~19.0s build + **~6.5s** for EPUB + 2× Chrome Paged.js + 11 split PDFs — **zero 60s hang**). Combined 11 split PDFs: **3.96 MB** (vs. ~51.16 MB pre-fix; **78.95%–99.16% smaller per chapter**, e.g. `publication-contents.pdf` `58.5 KB`, `publication-bibliography.pdf` `73.1 KB`) |
+| 4 | **P0-4 Update** | `quire update` on `--modern-css` & custom `.quire-engine/` backup | **PASS** | `application/index.js` preserved `modern.css` (0 `.scss` imports, `quire build` exit `0`, 6.73 kB CSS); custom `.quire-engine/_layouts/custom-museum.liquid` auto-backed up to `.quire-migration-backup/<timestamp>/.quire-engine/` |
+| 5 | **P0-5 ESM** | Relative local starter path (`../refs/quire-starter-default`) | **PASS** | `quire new` exited `0` with zero `ReferenceError: __dirname is not defined` |
+| 6 | **P0-6 Meta** | Title with `"` + `<` + `&` in `dublin-core.js` | **PASS** | `quire build` exited `0` (zero Vite `parse5` error); `_site/index.html` emits properly escaped `content="Arts &amp; &quot;Crafts&quot;: &lt;Modern&gt; Publishing"` |
+| 7 | **P0-7 Hygiene** | Root `README.md` zero-admin instructions & clean `git status` | **PASS** | Upstream `sudo chown` / Admin PowerShell instructions removed; working tree clean |
+

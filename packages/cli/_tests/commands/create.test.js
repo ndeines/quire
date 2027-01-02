@@ -296,10 +296,13 @@ test('create command should remove temp dir and package artifacts', async (t) =>
       }
     },
     'execa': {
-      // Mock `npm pack` behvaior of creating a file in .temp
-      execaCommand: sandbox.stub().withArgs(/npm pack/).callsFake(() => {
-        fs.writeFileSync(path.join(projectRoot, '.temp', 'thegetty-quire-11ty-1.0.0.tgz'), '')
-      })
+      // Mock `npm pack` behavior of creating a tarball in .temp
+      execa: sandbox.stub().callsFake((cmd, args = []) => {
+        if (cmd === 'npm' && args[0] === 'pack') {
+          fs.writeFileSync(path.join(projectRoot, '.temp', 'thegetty-quire-11ty-1.0.0.tgz'), '')
+        }
+      }),
+      execaCommand: sandbox.stub()
     }
   })
 

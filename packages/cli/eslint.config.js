@@ -19,7 +19,7 @@ export default [
       sourceType: 'module',
       globals: {
         ...globals.es2021,
-        ...globals.node
+        ...globals.nodeBuiltin
       }
     },
     rules: {

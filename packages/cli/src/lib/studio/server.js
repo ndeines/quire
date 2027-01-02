@@ -17,6 +17,7 @@ import { execa } from 'execa'
 import { fileURLToPath } from 'node:url'
 import fs from 'fs-extra'
 import http from 'node:http'
+import os from 'node:os'
 import path from 'node:path'
 import { slugifyName } from '#src/lib/quire/archetypes.js'
 import yaml from 'js-yaml'
@@ -48,6 +49,53 @@ export function resolveContentMarkdownPath(projectRoot, relPath) {
   const target = path.resolve(contentRoot, cleaned)
   if (!target.startsWith(`${contentRoot}${path.sep}`)) return null
   return target
+}
+
+/**
+ * Safely resolve an image path strictly inside `<projectRoot>/content/_assets/images/`.
+ * Rejects path traversal (`..`), absolute escapes, and symlinks pointing outside the images root.
+ *
+ * @param  {String} projectRoot
+ * @param  {String} imageSrc
+ * @return {String|null}
+ */
+export function resolveSafeImagePath(projectRoot, imageSrc) {
+  if (typeof imageSrc !== 'string' || !imageSrc.trim()) return null
+  const cleaned = imageSrc.trim().replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!cleaned || cleaned.includes('\0')) return null
+
+  const imagesRoot = path.resolve(projectRoot, 'content', '_assets', 'images')
+  const candidate = path.resolve(imagesRoot, cleaned)
+  if (!candidate.startsWith(`${imagesRoot}${path.sep}`)) return null
+
+  if (fs.existsSync(candidate) && fs.existsSync(imagesRoot)) {
+    try {
+      const realRoot = fs.realpathSync(imagesRoot)
+      const realCandidate = fs.realpathSync(candidate)
+      if (!realCandidate.startsWith(`${realRoot}${path.sep}`)) return null
+    } catch {
+      return null
+    }
+  }
+  return candidate
+}
+
+/**
+ * Safely resolve a catalogue entry Markdown file strictly inside `<projectRoot>/content/catalogue/`.
+ *
+ * @param  {String} projectRoot
+ * @param  {String} id
+ * @return {String|null}
+ */
+export function resolveSafeCatalogueEntryPath(projectRoot, id) {
+  const safeId = String(id ?? '').trim()
+  if (!safeId || safeId.includes('/') || safeId.includes('\\') || safeId.includes('..') || safeId.includes('\0')) {
+    return null
+  }
+  const catalogueRoot = path.resolve(projectRoot, 'content', 'catalogue')
+  const candidate = path.resolve(catalogueRoot, `${safeId}.md`)
+  if (!candidate.startsWith(`${catalogueRoot}${path.sep}`)) return null
+  return candidate
 }
 
 /**
@@ -231,12 +279,12 @@ function extractLeadingComments(filePath) {
 
 /**
  * Validate a YAML payload against the existing schema pipeline before committing to disk.
+ * Uses an isolated per-request temp directory in `os.tmpdir()` to avoid concurrent save races.
  */
 function validateYamlTextBeforeSave(targetPath, yamlText, projectRoot) {
-  const tempDir = path.join(projectRoot, '.temp-studio-validate')
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quire-studio-validate-'))
   const stagedFile = path.join(tempDir, path.basename(targetPath))
   try {
-    fs.ensureDirSync(tempDir)
     fs.writeFileSync(stagedFile, yamlText, 'utf8')
     yamlValidation(stagedFile, projectRoot)
   } catch (error) {
@@ -255,18 +303,28 @@ function validateYamlTextBeforeSave(targetPath, yamlText, projectRoot) {
 
 /**
  * Parse a JSON request body safely with a 15 MB cap (allowing base64 image uploads up to 10 MB).
+ * Buffers raw bytes before UTF-8 decoding so multi-byte characters split across TCP chunks never corrupt.
  */
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
-    let raw = ''
+    const chunks = []
+    let totalBytes = 0
+    let exceeded = false
     req.on('data', (chunk) => {
-      raw += chunk
-      if (raw.length > 15 * 1024 * 1024) {
+      if (exceeded) return
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      totalBytes += buf.length
+      if (totalBytes > 15 * 1024 * 1024) {
+        exceeded = true
         reject(new Error('Request body exceeds 15 MB limit.'))
         req.destroy()
+        return
       }
+      chunks.push(buf)
     })
     req.on('end', () => {
+      if (exceeded) return
+      const raw = Buffer.concat(chunks).toString('utf8')
       if (!raw.trim()) {
         resolve({})
         return
@@ -289,15 +347,40 @@ function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload))
 }
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
 /**
- * Verify that mutating requests originate from loopback (localhost / 127.0.0.1) when an Origin header is sent.
+ * Guard against DNS rebinding by requiring the Host header to target loopback
+ * (and match the active listening port when one is bound).
  */
-function isAllowedOrigin(req) {
+export function isAllowedHost(req, listenPort) {
+  const hostHeader = req.headers.host
+  if (!hostHeader) return true
+  try {
+    const parsed = new URL(`http://${hostHeader}`)
+    if (!LOOPBACK_HOSTS.has(parsed.hostname)) return false
+    if (listenPort && parsed.port && String(parsed.port) !== String(listenPort)) return false
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Verify that mutating requests originate from the exact local Studio server origin
+ * when an Origin header is sent (blocking cross-site and cross-port localhost CSRF).
+ */
+export function isAllowedOrigin(req, listenPort) {
   const origin = req.headers.origin
   if (!origin) return true
   try {
     const parsed = new URL(origin)
-    return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'
+    if (!LOOPBACK_HOSTS.has(parsed.hostname)) return false
+    if (listenPort) {
+      const originPort = parsed.port || (parsed.protocol === 'https:' ? '443' : '80')
+      if (String(originPort) !== String(listenPort)) return false
+    }
+    return true
   } catch {
     return false
   }
@@ -330,12 +413,20 @@ export function createStudioServer(projectRoot, options = {}) {
     }
   })
 
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     try {
+      const addr = server.address()
+      const listenPort = addr && typeof addr === 'object' ? addr.port : undefined
+
+      if (!isAllowedHost(req, listenPort)) {
+        sendJson(res, 403, { error: 'Requests with non-loopback Host headers are blocked by Quire Studio.' })
+        return
+      }
+
       const urlObj = new URL(req.url || '/', 'http://127.0.0.1')
       const pathname = urlObj.pathname
 
-      if (['POST', 'PUT', 'DELETE'].includes(req.method) && !isAllowedOrigin(req)) {
+      if (['POST', 'PUT', 'DELETE'].includes(req.method) && !isAllowedOrigin(req, listenPort)) {
         sendJson(res, 403, { error: 'Cross-origin write requests are blocked by Quire Studio.' })
         return
       }
@@ -357,6 +448,11 @@ export function createStudioServer(projectRoot, options = {}) {
           res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
           res.end('Image not found')
           return
+        }
+        // Sandbox SVG responses so uploaded SVGs cannot execute same-origin scripts
+        if (path.extname(filePath).toLowerCase() === '.svg') {
+          res.setHeader('Content-Security-Policy', 'default-src \'none\'; sandbox')
+          res.setHeader('X-Content-Type-Options', 'nosniff')
         }
         streamStaticFile(res, filePath)
         return
@@ -902,8 +998,12 @@ export function createStudioServer(projectRoot, options = {}) {
           const body = await readJsonBody(req)
           try {
             let localImageAbsPath
-            if (body.image_src && typeof body.image_src === 'string') {
-              const candidate = path.resolve(resolvedRoot, 'content', '_assets', 'images', body.image_src.replace(/^\/+/, ''))
+            if (body.image_src && typeof body.image_src === 'string' && body.image_src.trim()) {
+              const candidate = resolveSafeImagePath(resolvedRoot, body.image_src)
+              if (!candidate) {
+                sendJson(res, 400, { error: 'Invalid image path: image_src must stay within content/_assets/images/.' })
+                return
+              }
               if (fs.existsSync(candidate)) localImageAbsPath = candidate
             }
             const created = addArtwork(resolvedRoot, {
@@ -1027,9 +1127,9 @@ export function createStudioServer(projectRoot, options = {}) {
 
           fs.writeFileSync(objectsPath, yaml.dump({ ...doc, object_list: nextList }, { lineWidth: -1, noRefs: true }), 'utf8')
 
-          // Also remove matching catalogue/<id>.md entry and prune it from outline.yaml if listed
-          const entryFull = path.join(resolvedRoot, 'content', 'catalogue', `${id}.md`)
-          if (fs.existsSync(entryFull)) {
+          // Also remove matching catalogue/<id>.md entry (strictly contained) and prune it from outline.yaml if listed
+          const entryFull = resolveSafeCatalogueEntryPath(resolvedRoot, id)
+          if (entryFull && fs.existsSync(entryFull)) {
             fs.removeSync(entryFull)
           }
           if (nextOutlineDumped !== null) {
@@ -1243,4 +1343,6 @@ export function createStudioServer(projectRoot, options = {}) {
       }
     }
   })
+
+  return server
 }

@@ -79,3 +79,28 @@ The validation study also caught real defects invisible to unit tests alone—ev
   2. Expanded Studio Book Info (publisher, ISBN, copyright, license, co-authors) preserving YAML comments.
   3. System Chrome / Edge / Chromium auto-detection for `quire pdf` (`browser-detect.js`).
   4. Self-hosted `.woff2` `local_fonts` support and print typography/color depth in `theme.yaml`.
+
+---
+
+## Part 3: Post-Phase-7 Dual-Panel Study — Non-Developer UX (Wave 3) & Experienced Developer DX (Wave 1)
+
+After merging Phase 7 (PR #7), we re-ran all 4 non-developer personas **and** empaneled 4 experienced senior software engineers (SSG/Frontend Architect, Print/EPUB Systems Engineer, Museum/IIIF Tech Lead, and CLI/Open-Source Maintainer) in isolated hands-on sandboxes.
+
+### Panel A: Non-Developer UX Wave 3 Results (**8.35 / 10 avg**, 4/4 Complete, 0 In-Tool Drop-Offs)
+
+| Participant | Baseline | Phase 4 | **Phase 7 (Wave 3)** | Key Wave 3 Findings |
+| :--- | :---: | :---: | :---: | :--- |
+| **Elena Vasquez** *(Curator)* | `2.0/10` | `8.5/10` | **`9.2 / 10`** | 6/6 goals including Studio image upload, expanded Book Info, multi-year `1936`/`2024` CRUD, and 19s Web + EPUB 3.0 + 18-page PDF export. |
+| **Marcus Chen** *(Univ. Press Editor)* | Partial | Web+EPUB | **`8.2 / 10`** | #1 Print PDF blocker resolved (`quire export --formats web,epub,pdf` in 16s via System Chrome); flagged 5 MB `.eot` EPUB bloat, Studio mid-file YAML comments, and `short`/`sort_as` UI inputs. |
+| **Priya Nair** *(DH Librarian)* | No-Go | Conditional | **`8.2 / 10`** | All 3 faculty stress tests + 10s `--modern-css` Web/EPUB/PDF export PASS; flagged leftover `.scss` partials, generated `.devcontainer` schema wiring, and upstream README install contradictions. |
+| **David Lindqvist** *(Book Designer)* | No w/o Dev | Web+EPUB | **`7.8 / 10`** | 6.73 kB Bulma-free CSS, self-hosted `.woff2` `local_fonts`, exact `/MediaBox [0 0 486 702]` (`6.5×9.5in` + `0.125in` bleed) PDF; flagged `modern.css` catalogue grid/print-size specificity gaps. |
+
+### Panel B: Experienced Developer DX Wave 1 Results (**7.20 / 10 avg**)
+
+| Panelist | Discipline | **Overall DX** | Headline Strengths | Headline Gaps & Empirical Bugs |
+| :--- | :--- | :---: | :--- | :--- |
+| **Devon Brooks** | Print & EPUB Systems | **`7.4 / 10`** | E3 in-repo PDF/EPUB3 architecture (`8.8/10`), binary-exact OCF 3.2 `mimetype`, Chromium PDF outlines & tagged structure. | **60s HTTP keep-alive hang** in `paged.js` *(fixed in 8A)*; **98.3% split-PDF XObject bloat** *(fixed in 8A)*; unescaped `dublin-core.js` `<meta>` crash *(fixed in 8A)*; 13 EPUBCheck errors & `.eot` font bloat *(queued for 8B)*. |
+| **Amina Osei** | Museum Tech Lead & IIIF | **`7.2 / 10`** | Bit-for-bit safe `--migrate` backups, resilient legacy `config.yaml` export (`13.75s`), fast Sharp tiling (`262 ms`). | No post-migration root override layer & silent `.quire-engine/` wipes on update *(backup guard shipped in 8A; override hooks queued for 8C)*; standalone `.quire-engine/` 4 High CVEs *(8D)*; IIIF 3.0 manifest schema & Sharp tiler bugs *(8D)*. |
+| **Liam Kowalski** | CLI & OSS Maintainer | **`7.2 / 10`** | E3 pipelines, E1 schema parity CI tests, `docs/fork/` papertrail, fast workspace unit tests. | Studio `POST`/`DELETE /api/objects` path traversal & chunked UTF-8 corruption *(fixed in 8A)*; `__dirname` ESM crash on relative local starters *(fixed in 8A)*; missing root `npm run lint` / PR CI / `Command.js` `{ choices }` *(8C)*. |
+| **Sora Takahashi** | Principal SSG Architect | **`7.0 / 10`** | 97.8% smaller Web CSS & 25.3% faster cold builds under `--modern-css`, Eleventy 3.2 + Vite 6 + ESLint 10. | `quire update` breaking `--modern-css` builds *(fixed in 8A)*; `:root` CSS variable cascade inversion vs. `theme.yaml` *(8B)*; zero `.quire-engine/` extensibility hooks (`4.5/10`, *8C*). |
+
